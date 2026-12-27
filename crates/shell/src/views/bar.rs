@@ -328,9 +328,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                 let cantidad = st.unread();
                 let detalle = if st.notes_denied { tr("Windows is not sharing notifications").to_string() } else { cantidad.to_string() };
                 chunk(f, tr("Notifications"), detalle, Act::Notificaciones, &mut |f| {
-                    let color = color_campana(c, cantidad, st.notes_denied);
-                    // El glifo de Windows queda un píxel por debajo del centro del botón.
-                    f.add(18.0, |ui, r| ui.p.icon(g::BELL, r.offset(0.0, -1.0), 16.0, color));
+                    f.icon(g::BELL, 16.0, color_campana(c, cantidad, st.notes_denied));
                 });
             }
             f.gap(6.0);
