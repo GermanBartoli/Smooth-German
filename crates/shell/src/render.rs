@@ -104,6 +104,10 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             What::Start
         }
         "reloj-con-avisos" => What::Island(Island::Status),
+        "reloj-avisos-vistos" => {
+            st.marcar_avisos_vistos();
+            What::Island(Island::Status)
+        }
         "reloj-sin-avisos" => {
             st.notes.clear();
             What::Island(Island::Status)

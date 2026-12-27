@@ -332,9 +332,10 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                     f.add(18.0, |ui, r| {
                         ui.p.icon(g::BELL, r, 16.0, color);
                         if cantidad > 0 && !st.notes_denied {
-                            let (x, y) = (r.cx() + 6.0, r.cy() - 6.0);
-                            ui.p.circle(x, y, 5.0, c.solid);
-                            ui.p.circle(x, y, 3.5, c.accent);
+                            // Reforzar solo el contorno, sin cambiar el tamaño del botón.
+                            for (dx, dy) in [(-0.45, 0.0), (0.45, 0.0), (0.0, -0.45), (0.0, 0.45)] {
+                                ui.p.icon(g::BELL, r.offset(dx, dy), 16.0, color);
+                            }
                         }
                     });
                 });

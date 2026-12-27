@@ -404,6 +404,8 @@ pub struct State {
     pub top: Vec<os::stats::Process>,
 
     pub notes: Vec<os::notify::Note>,
+    /// Identificador y fecha de los avisos que ya se mostraron en el panel.
+    pub avisos_vistos: HashSet<(u32, i64)>,
     pub notes_denied: bool,
     pub toast: Option<Toast>,
     /// The threads of T3 Code, once they are known.
@@ -494,6 +496,7 @@ impl State {
             traffic: Default::default(),
             top: vec![],
             notes: vec![],
+            avisos_vistos: HashSet::new(),
             notes_denied: false,
             toast: None,
             code: None,
@@ -674,13 +677,43 @@ impl State {
         v
     }
     pub fn unread(&self) -> usize {
-        self.notes.len()
+        self.notes.iter().filter(|n| !self.avisos_vistos.contains(&(n.id, n.at))).count()
+    }
+
+    pub fn marcar_avisos_vistos(&mut self) -> bool {
+        if self.notes_denied || (self.avisos_vistos.len() == self.notes.len() && self.unread() == 0) {
+            return false;
+        }
+        self.avisos_vistos = self.notes.iter().map(|n| (n.id, n.at)).collect();
+        true
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn abrir_apaga_la_campana_sin_borrar_y_un_aviso_nuevo_la_enciende() {
+        let mut st = State::new(Config::default(), os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "es", accent: None });
+        let aviso = |id, at| os::notify::Note { id, app: "Prueba".into(), aumid: String::new(), title: "Mensaje".into(), body: String::new(), at, face: None, link: None };
+        st.cfg.alerts.do_not_disturb = true;
+        st.notes = vec![aviso(10, 100), aviso(11, 100)];
+        assert_eq!(st.unread(), 2);
+        assert!(st.marcar_avisos_vistos());
+        assert_eq!((st.unread(), st.notes.len()), (0, 2));
+        assert!(!st.marcar_avisos_vistos());
+        st.avisos_vistos = serde_json::from_str(&serde_json::to_string(&st.avisos_vistos).unwrap()).unwrap();
+        st.notes.reverse();
+        assert_eq!(st.unread(), 0);
+        st.notes[0] = aviso(12, 100);
+        assert_eq!(st.unread(), 1);
+        assert!(st.marcar_avisos_vistos());
+        st.notes[0] = aviso(12, 101);
+        assert_eq!(st.unread(), 1);
+        st.notes.clear();
+        assert_eq!(st.unread(), 0);
+    }
+
     #[test]
     fn a_second_screen_shows_what_is_on_it() {
         let mut st = State::new(Config::default(), os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None });

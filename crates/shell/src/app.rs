@@ -107,6 +107,7 @@ pub struct Unsaved {
     pub own: bool,
     pub stash: bool,
     pub screen: bool,
+    avisos_vistos: bool,
 }
 
 /// Something is being started. Until its window comes, the keyboard stays where it was, and that may be
@@ -259,6 +260,7 @@ impl App {
         st.own = store::load(&file("events.json"));
         st.stash = store::load(&file("stash.json"));
         st.screen = store::load(&file("screen.json"));
+        st.avisos_vistos = store::load(&file("avisos-vistos.json"));
         st.battery = power::battery();
         st.claude_ready = crate::install::claude_ready();
         st.autostart = crate::install::autostart();
@@ -443,7 +445,17 @@ impl App {
         self.timers.iter().map(|t| t.1).chain(next).min()
     }
 
-    fn refresh(&mut self, dirty: u32) {
+    fn refresh(&mut self, mut dirty: u32) {
+        // Solo la pestaña de notificaciones visible apaga la campana, sin descartar avisos en Windows.
+        if dirty & (topic::NOTES | topic::VIEW) != 0
+            && matches!(self.panel(), Some(What::Home | What::Avisos))
+            && crate::views::home::tab(&self.st) == Some(Tab::Notes)
+            && self.st.marcar_avisos_vistos()
+        {
+            dirty |= topic::NOTES;
+            self.unsaved.avisos_vistos = true;
+            self.after(Tick::Save, 250);
+        }
         let mut failed = false;
         for s in &mut self.screens {
             failed |= s.refresh(&self.st, self.motion, &self.shown, dirty).is_err();
@@ -2210,6 +2222,9 @@ impl App {
         }
         if u.screen {
             ok &= store::save(&file("screen.json"), &st.screen).is_ok();
+        }
+        if u.avisos_vistos {
+            ok &= store::save(&file("avisos-vistos.json"), &st.avisos_vistos).is_ok();
         }
         if !ok {
             // The disk may be full or busy; what is not written yet is not forgotten.
