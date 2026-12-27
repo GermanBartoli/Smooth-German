@@ -8,6 +8,7 @@ Versión independiente de [Smooth](https://github.com/fursonek/smooth) para Wind
 - En Start11, asigná la tecla Windows a su menú y desactivá sus funciones de barra de tareas.
 - Ejecutá `smooth.exe` para probarlo durante la sesión. Con `--try` la barra aparece junto a la de Windows y los atajos siguen a cargo del sistema.
 - **Win**, **Ctrl+Esc** y el botón Inicio abren el menú registrado en Windows. **Win+S** conserva la búsqueda de Smooth. Podés cambiarlo en **Configuración → Atajos**.
+- En **Alt+Tab**, avanzá con **Tab** o retrocedé con **Mayús+Tab**. Al soltar **Alt** se abre la ventana resaltada. Para elegir otra con el mouse, hacé clic en su miniatura.
 - Para salir y recuperar la barra usá `smooth.exe --quit`. Si hace falta, usá `smooth.exe --restore`.
 - Configuración propia en `%LOCALAPPDATA%\Smooth-German`. El actualizador solo acepta ejecutables del fork y pide que confirmes la instalación.
 

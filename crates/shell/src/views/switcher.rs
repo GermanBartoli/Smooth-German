@@ -98,6 +98,7 @@ mod tests {
             st.wins.push(smooth_platform::wins::Win { hwnd, title: "Files".into(), aumid: String::new(), exe: String::new(), pid: 1, minimized, monitor: 0 });
             st.switch.push(hwnd);
         }
+        st.selected = 1;
         let ctx = Ctx { apps: 0, monitor: 0, w: 1920.0, h: 1080.0 };
         let (w, h) = size(&st, ctx);
         let mut shown = vec![];
@@ -106,6 +107,11 @@ mod tests {
             p.inner(rect(0.0, 0.0, w, h), |p| {
                 let mut ui = Ui::new(p, &st, ctx);
                 draw(&mut ui);
+                // El marco sigue al teclado y la otra miniatura sigue aceptando clics.
+                assert_eq!(ui.out.ring.unwrap().0, ui.out.spots[1].r);
+                assert_eq!(ui.out.spots[1].role, Role::Radio(true));
+                assert_eq!(ui.out.spots[0].role, Role::Radio(false));
+                assert!(matches!(ui.out.spots[0].act, Act::Window(1)));
                 shown = ui.out.thumbs.iter().map(|t| t.0).collect();
             })
         })

@@ -18,6 +18,7 @@ jobs:
     outputs:
       tag: ${{ steps.version.outputs.tag }}
       commit: ${{ steps.integracion.outputs.commit }}
+      original: ${{ steps.version.outputs.original }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,6 +35,18 @@ jobs:
           fi
           [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           publicadas=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq '.[].tag_name')
+          if [[ "$GITHUB_REF_TYPE" != tag ]]; then
+            git fetch --no-tags https://github.com/fursonek/smooth.git "refs/tags/$tag"
+            if git merge-base --is-ancestor FETCH_HEAD HEAD; then
+              echo "Smooth $tag ya está integrado"
+              exit 0
+            fi
+            echo "original=$tag" >> "$GITHUB_OUTPUT"
+            # Una corrección propia puede haber ocupado el número del original.
+            while git show-ref --verify --quiet "refs/tags/$tag"; do
+              tag="${tag%.*}.$((${tag##*.} + 1))"
+            done
+          fi
           if grep -Fxq "$tag" <<< "$publicadas"; then
             echo "Ya se publicó $tag"
             exit 0
@@ -44,16 +57,21 @@ jobs:
         if: steps.version.outputs.tag
         env:
           TAG: ${{ steps.version.outputs.tag }}
+          ORIGINAL: ${{ steps.version.outputs.original }}
         run: |
           if [[ "$GITHUB_REF_TYPE" != tag ]]; then
-            git fetch --no-tags https://github.com/fursonek/smooth.git "refs/tags/$TAG"
             if ! git merge-base --is-ancestor FETCH_HEAD HEAD; then
               git config user.name "German Bartoli"
               git config user.email "$(git log -1 --author='^German Bartoli <' --format=%ae)"
               git merge --no-ff --no-commit FETCH_HEAD
+              if [[ "$TAG" != "$ORIGINAL" ]]; then
+                sed -i "/^\\[workspace.package\\]$/,/^\\[/s/^version = .*/version = \"${TAG#v}\"/" Cargo.toml
+                sed -i "/^name = \"smooth-/ {n;s/^version = .*/version = \"${TAG#v}\"/;}" Cargo.lock
+                git add Cargo.toml Cargo.lock
+              fi
               git diff --cached --quiet -- .github/workflows || { echo "::error::Revisar los cambios en los flujos antes de integrar."; exit 1; }
               {
-                echo "Integrar Smooth $TAG en Smooth-German"
+                echo "Integrar Smooth $ORIGINAL en Smooth-German $TAG"
                 echo
                 echo "Incorpora la versión estable del proyecto original."
                 echo "Conserva la integración con Start11 y el actualizador del fork."
@@ -81,6 +99,7 @@ jobs:
     env:
       TAG: ${{ needs.preparar.outputs.tag }}
       COMMIT: ${{ needs.preparar.outputs.commit }}
+      ORIGINAL: ${{ needs.preparar.outputs.original }}
     defaults:
       run:
         shell: bash
@@ -101,7 +120,10 @@ jobs:
           grep -Fq 'inicio_externo: true' crates/core/src/config.rs
           echo "Smooth-German $v mantiene el menú de Start11 y los atajos de Smooth." > notes.md
           echo >> notes.md
-          echo "[Cambios de Smooth $v](https://github.com/fursonek/smooth/releases/tag/$TAG)" >> notes.md
+          echo "En Alt+Tab, el mouse solo cambia de ventana al hacer clic. Al soltar Alt se abre la ventana seleccionada con el teclado." >> notes.md
+          if [[ -n "$ORIGINAL" ]]; then
+            echo "[Cambios de Smooth $ORIGINAL](https://github.com/fursonek/smooth/releases/tag/$ORIGINAL)" >> notes.md
+          fi
       - run: rustup update stable --no-self-update && rustup default stable
       - run: cargo test --workspace --locked
       - run: cargo build --release --locked -p smooth-shell
