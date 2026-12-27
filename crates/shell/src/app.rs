@@ -254,6 +254,7 @@ impl App {
         gfx.shared.set_family(&cfg.look.font);
         let mut st = State::new(cfg, look);
         st.user = util::user_name();
+        st.inicio = crate::views::inicio::cargar();
         st.todos = store::load(&file("todos.json"));
         st.own = store::load(&file("events.json"));
         st.stash = store::load(&file("stash.json"));
@@ -1690,6 +1691,7 @@ impl App {
         let _ = self.to.audio.send(audio::Cmd::Watch(watch));
         match w {
             What::Start => {
+                self.st.vista_inicio = VistaInicio::Accesos;
                 self.st.drafts.insert(Field::Search, TextBox::default());
                 (self.st.results, self.st.selected) = (vec![], 0);
                 self.set_field(Some(Field::Search));
@@ -1850,6 +1852,9 @@ impl App {
             if let Some(d) = smooth_core::codes::find(&format!("{}\n{}", n.title, n.body)) {
                 let from = if n.title.is_empty() { n.app.clone() } else { n.title.clone() };
                 self.keep(StashKind::Code { code: d.clone(), from: from.clone() });
+                if self.quiet() {
+                    return;
+                }
                 self.st.code = Some(Code { digits: d, from, copied: false, until: Instant::now() + CODE });
                 self.dirty |= topic::PILL;
                 return;

@@ -99,6 +99,21 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             What::Home
         }
         "start" => What::Start,
+        "inicio-local" => {
+            st.inicio = Some(views::inicio::cargar()?);
+            What::Start
+        }
+        "reloj-con-avisos" => What::Island(Island::Status),
+        "reloj-sin-avisos" => {
+            st.notes.clear();
+            What::Island(Island::Status)
+        }
+        _ if name.starts_with("carpeta-local-") => {
+            let indice = name.strip_prefix("carpeta-local-")?.parse::<usize>().ok()?;
+            st.inicio = Some(views::inicio::cargar()?);
+            st.vista_inicio = VistaInicio::Carpeta(indice);
+            What::Start
+        }
         "search" => {
             st.drafts.insert(Field::Search, TextBox::new("no"));
             st.field = Some(Field::Search);

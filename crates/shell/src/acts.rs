@@ -52,7 +52,15 @@ impl App {
                 let from = matches!(w, What::Windows(_)).then_some(at.from);
                 self.open(w, Some(at.monitor), from)
             }
-            Act::Toggle(What::Start) if self.st.cfg.general.inicio_externo => {
+            Act::Notificaciones => self.key(smooth_platform::keys::Key::Notifications),
+            Act::CambiarInicio(vista) => {
+                self.st.vista_inicio = vista;
+                self.focus = None;
+                self.set_field(Some(Field::Search));
+                self.dirty |= topic::VIEW;
+            }
+            Act::Toggle(What::Start) if self.st.cfg.general.inicio_externo => self.act(Act::InicioWindows, at),
+            Act::InicioWindows => {
                 self.close(false);
                 if !smooth_platform::keys::abrir_inicio() {
                     self.say(tr("Start"), tr("That did not work"));

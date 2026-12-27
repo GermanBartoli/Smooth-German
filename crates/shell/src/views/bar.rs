@@ -260,6 +260,14 @@ fn tray(f: &mut Flow, st: &State, ctx: Ctx) {
     f.gap(5.0);
 }
 
+fn color_campana(c: Palette, cantidad: usize, denegado: bool) -> Color {
+    match (cantidad, denegado, c.dark) {
+        (0, _, _) | (_, true, _) => c.faint,
+        (_, _, true) => Color::WHITE,
+        _ => c.text,
+    }
+}
+
 fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
     let c = f.c;
     let day = Date::of(st.now);
@@ -316,6 +324,14 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                 f.gap(7.0);
                 f.sized(&st.clock(minutes(st.now)), &st.clock(20 * 60), 13.5, 600, c.text);
             });
+            if st.cfg.home.notifications {
+                let cantidad = st.unread();
+                let detalle = if st.notes_denied { tr("Windows is not sharing notifications").to_string() } else { cantidad.to_string() };
+                chunk(f, tr("Notifications"), detalle, Act::Notificaciones, &mut |f| {
+                    let color = color_campana(c, cantidad, st.notes_denied);
+                    f.icon(g::BELL, 16.0, color);
+                });
+            }
             f.gap(6.0);
             return;
         }
@@ -777,6 +793,15 @@ mod tests {
         let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
         let st = State::new(Default::default(), look);
         assert!(matches!(whole(&st, Island::ShowDesktop), Some((_, Act::ShowDesktop))));
+    }
+
+    #[test]
+    fn campana_solo_destaca_los_avisos_disponibles() {
+        use super::*;
+        let paleta = Palette::new(true, Color::WHITE, 0.5);
+        assert_eq!(color_campana(paleta, 0, false), paleta.faint);
+        assert_eq!(color_campana(paleta, 1, false), Color::WHITE);
+        assert_eq!(color_campana(paleta, 3, true), paleta.faint);
     }
 
     #[test]

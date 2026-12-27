@@ -148,6 +148,14 @@ pub enum Claude {
     Code,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum VistaInicio {
+    #[default]
+    Accesos,
+    Lista,
+    Carpeta(usize),
+}
+
 /// What happens when something is clicked.
 #[derive(Clone)]
 pub enum Act {
@@ -163,6 +171,9 @@ pub enum Act {
     Pin(String),
     Unpin(String),
     StartPin(String, bool),
+    CambiarInicio(VistaInicio),
+    InicioWindows,
+    Notificaciones,
     Uninstall(String),
     HideApp(String),
     ChooseIcon(String),
@@ -355,6 +366,8 @@ pub struct State {
     pub now: i64,
     pub user: String,
 
+    pub inicio: Option<smooth_core::inicio::Inicio>,
+    pub vista_inicio: VistaInicio,
     pub apps: Vec<os::apps::App>,
     pub wins: Vec<os::wins::Win>,
     /// Window → app id.
@@ -447,6 +460,8 @@ impl State {
             accent,
             now,
             user: String::new(),
+            inicio: None,
+            vista_inicio: VistaInicio::Accesos,
             apps: vec![],
             wins: vec![],
             owner: Default::default(),

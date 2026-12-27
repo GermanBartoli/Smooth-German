@@ -14,6 +14,9 @@ pub const BIG: &str = "big:";
 
 /// Slow; runs on a worker thread. `window` is one of the app's, if it has any.
 pub fn load(key: &str, window: Option<isize>) -> Option<Pixels> {
+    if key == "inicio-fondo:" {
+        return image::load(&crate::app::file("inicio-fondo.png").to_string_lossy(), 2048).ok();
+    }
     if let Some(p) = key.strip_prefix("preview:") {
         return apps::preview(p, 256);
     }

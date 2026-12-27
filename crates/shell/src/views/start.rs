@@ -33,6 +33,9 @@ fn searching(st: &State) -> bool {
 }
 
 pub fn size(st: &State, ctx: Ctx) -> (f32, f32) {
+    if let Some(r) = super::inicio::panel(st, ctx) {
+        return (r.w, r.h);
+    }
     if searching(st) {
         let list = (st.results.len().min(ROWS) as f32 * ROW).max(CARD + 3.0 * LINE);
         // Enough for any of them, so that it stays as it is while going through the list.
@@ -48,9 +51,15 @@ pub fn size(st: &State, ctx: Ctx) -> (f32, f32) {
 }
 
 pub fn draw(ui: &mut Ui) {
+    if let Some(inicio) = super::inicio::activo(ui.st) {
+        return super::inicio::dibujar(ui, inicio);
+    }
     let (st, c) = (ui.st, ui.c);
     let mut a = ui.p.area().inset(PAD, PAD);
-    let top = a.cut_top(48.0);
+    let mut top = a.cut_top(48.0);
+    if st.inicio.is_some() && !searching(st) {
+        ui.icon_button(top.cut_left(48.0).center(38.0, 38.0), g::BACK, tr("Back"), Act::CambiarInicio(VistaInicio::Accesos));
+    }
     ui.field(top, Field::Search, tr("Search apps, files and the web"), Some(g::SEARCH), 15.0);
     a.cut_top(12.0);
     if searching(st) {

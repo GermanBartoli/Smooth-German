@@ -119,6 +119,16 @@ pub fn results(st: &State, query: &str) -> Vec<Hit> {
             v.push(app_hit(st, &a.id, s + known));
         }
     }
+    if let Some(inicio) = &st.inicio {
+        for a in inicio.accesos.iter().flat_map(|a| std::iter::once(a).chain(&a.hijos)) {
+            if a.destino.is_empty() || st.apps.iter().any(|app| app.id == a.destino && app.name == a.nombre) {
+                continue;
+            }
+            if let Some(s) = search::score(q, &a.nombre) {
+                v.push(hit(&a.nombre, "", IconRef::App(a.imagen().into()), tr("Pinned"), crate::views::inicio::accion(a), s + 25));
+            }
+        }
+    }
     let commands: [(&'static str, char, Act); 13] = [
         ("Settings", g::SETTINGS, Act::Open(What::Settings(Page::General))),
         ("Lock", g::LOCK, Act::Session(Session::Lock)),
