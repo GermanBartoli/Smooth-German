@@ -1,7 +1,22 @@
 <p align="center"><img src="docs/images/banner.webp" width="100%" alt="The bar over three wallpapers: its glass takes their colours while the pill shows music, a message and the volume"></p>
-<h1 align="center">Smooth</h1>
+<h1 align="center">Smooth-German</h1>
+
+Versión independiente de [Smooth](https://github.com/fursonek/smooth) para Windows 11 x64. Conserva el menú de aplicaciones de Start11 y usa Smooth para la barra, los ajustes rápidos, las notificaciones y Alt+Tab.
+
+[Descargar Smooth-German](https://github.com/GermanBartoli/Smooth-German/releases/latest) · [Licencia GPL-3.0](LICENSE)
+
+- En Start11, asigná la tecla Windows a su menú y desactivá sus funciones de barra de tareas.
+- Ejecutá `smooth.exe` para probarlo durante la sesión. Con `--try` la barra aparece junto a la de Windows y los atajos siguen a cargo del sistema.
+- **Win**, **Ctrl+Esc** y el botón Inicio abren el menú registrado en Windows. **Win+S** conserva la búsqueda de Smooth. Podés cambiarlo en **Configuración → Atajos**.
+- Para salir y recuperar la barra usá `smooth.exe --quit`. Si hace falta, usá `smooth.exe --restore`.
+- Configuración propia en `%LOCALAPPDATA%\Smooth-German`. El actualizador solo acepta ejecutables del fork y pide que confirmes la instalación.
+
+## Documentación original de Smooth
+
+La descripción y las imágenes siguientes corresponden al proyecto original. En esta edición cambian el menú predeterminado, las rutas y el origen de las actualizaciones.
+
 <p align="center">A shell for Windows 11: a floating bar of glass islands, and one pill that grows into whatever you need.</p>
-<p align="center"><a href="https://github.com/fursonek/smooth/releases/latest">Download</a> · <a href="https://discord.gg/ypYdthMUR6">Discord</a> · <a href="CHANGELOG.md">What is new</a></p>
+<p align="center"><a href="https://github.com/GermanBartoli/Smooth-German/releases/latest">Download</a> · <a href="https://discord.gg/ypYdthMUR6">Discord</a> · <a href="CHANGELOG.md">What is new</a></p>
 
 ![Dark theme: quick settings, home panel and Start above the bar](docs/images/dark.jpg)
 
@@ -112,7 +127,7 @@ Replacing a part of the system is only acceptable if it can never leave you with
 
 ## Getting it
 
-Download `smooth.exe` from the [latest release](https://github.com/fursonek/smooth/releases/latest). It is one file:
+Download `smooth.exe` from the [latest release](https://github.com/GermanBartoli/Smooth-German/releases/latest). It is one file:
 
 ```
 smooth.exe --try        beside the Windows taskbar, no keys taken

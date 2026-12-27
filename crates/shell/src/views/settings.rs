@@ -336,7 +336,8 @@ fn rows(l: &mut List, p: Page) {
         }
         Page::Keys => {
             l.section(tr("Taken over from Windows"));
-            l.toggle(tr("Windows key"), tr("Start, Win+1–9, Win+A, Win+N, Win+B, Win+S"), cfg.general.win_key, |c| c.general.win_key ^= true);
+            l.toggle("Usar Start11 o el Inicio de Windows", "Tecla Windows, Ctrl+Esc y botón Inicio de la barra", cfg.general.inicio_externo, |c| c.general.inicio_externo ^= true);
+            l.toggle(tr("Windows key"), "Win+1–9, Win+A, Win+N, Win+B, Win+S", cfg.general.win_key, |c| c.general.win_key ^= true);
             l.toggle("Alt+Tab", tr("Live window switcher; type to filter, Del closes"), cfg.general.alt_tab, |c| c.general.alt_tab ^= true);
             l.toggle(tr("Volume keys"), tr("The pill shows the volume instead of the Windows bubble"), cfg.general.media_keys, |c| c.general.media_keys ^= true);
             l.toggle(
@@ -347,7 +348,8 @@ fn rows(l: &mut List, p: Page) {
             );
             l.section(tr("All shortcuts"));
             for (k, t) in [
-                ("Win", tr("Start and search")),
+                ("Win", if cfg.general.inicio_externo { "Start11 o Inicio de Windows" } else { tr("Start and search") }),
+                ("Win + S", tr("Start and search")),
                 ("Win + 1…9", tr("Open or switch to an app on the bar")),
                 ("Win + Shift + 1…9", tr("New window of that app")),
                 ("Win + A", tr("Quick settings")),

@@ -52,6 +52,12 @@ impl App {
                 let from = matches!(w, What::Windows(_)).then_some(at.from);
                 self.open(w, Some(at.monitor), from)
             }
+            Act::Toggle(What::Start) if self.st.cfg.general.inicio_externo => {
+                self.close(false);
+                if !smooth_platform::keys::abrir_inicio() {
+                    self.say(tr("Start"), tr("That did not work"));
+                }
+            }
             Act::Toggle(w) => {
                 if self.is_open(&w, at.monitor) && !self.soft {
                     self.close(true)

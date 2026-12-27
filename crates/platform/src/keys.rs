@@ -39,6 +39,7 @@ pub enum Key {
 
 /// Handle standalone Win while leaving Win combinations to Windows.
 pub static WIN_ONLY: AtomicBool = AtomicBool::new(false);
+pub static INICIO_EXTERNO: AtomicBool = AtomicBool::new(true);
 pub static WIN: AtomicBool = AtomicBool::new(false);
 pub static ALT_TAB: AtomicBool = AtomicBool::new(false);
 pub static VOLUME: AtomicBool = AtomicBool::new(false);
@@ -108,6 +109,7 @@ struct Verdict {
     key: Option<Key>,
 }
 struct On {
+    inicio_externo: bool,
     win_only: bool,
     win: bool,
     alt_tab: bool,
@@ -198,7 +200,7 @@ impl Machine {
                     if !was && !self.win {
                         let with = self.alt || self.shift || self.down[VK_LCONTROL.0 as usize] || self.down[VK_RCONTROL.0 as usize];
                         (self.win, self.win_async, self.used, self.with, self.kept, self.win_at) = (true, false, false, with, false, now);
-                        self.hidden = on.deaf && (on.win || on.win_only);
+                        self.hidden = !on.inicio_externo && on.deaf && (on.win || on.win_only);
                     }
                     if self.hidden {
                         self.win_at = now;
@@ -207,7 +209,7 @@ impl Machine {
                 } else if !self.down[VK_LWIN.0 as usize] && !self.down[VK_RWIN.0 as usize] {
                     self.win_async = false;
                     let active = std::mem::replace(&mut self.win, false);
-                    if active && !self.used && (on.win || on.win_only || self.kept) {
+                    if active && !self.used && (self.kept || !on.inicio_externo && (on.win || on.win_only)) {
                         // Again, for those who hold Win back and give it to Windows only after the other key.
                         out.mask = true;
                         if !self.kept && !self.with {
@@ -257,7 +259,7 @@ impl Machine {
             return Verdict { swallow: true, mask: false, key: down.then_some(Key::Switch(self.shift)) };
         }
         // Ctrl+Esc is the standard Windows fallback for Start; Ctrl+Shift+Esc stays Task Manager.
-        if on.win && v == VK_ESCAPE && !self.win && !self.alt && !self.shift && (self.down[VK_LCONTROL.0 as usize] || self.down[VK_RCONTROL.0 as usize]) {
+        if !on.inicio_externo && on.win && v == VK_ESCAPE && !self.win && !self.alt && !self.shift && (self.down[VK_LCONTROL.0 as usize] || self.down[VK_RCONTROL.0 as usize]) {
             return Verdict { swallow: true, mask: false, key: (down && !was).then_some(Key::Win) };
         }
         if on.switching && self.alt {
@@ -327,6 +329,15 @@ fn mask_key() -> bool {
 fn press(v: VIRTUAL_KEY, up: bool) -> INPUT {
     INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: v, dwFlags: if up { KEYEVENTF_KEYUP } else { Default::default() }, dwExtraInfo: OURS, ..Default::default() } } }
 }
+/// El menú registrado en Windows recibe Ctrl+Esc igual que desde el teclado.
+pub fn abrir_inicio() -> bool {
+    if busy() {
+        return false;
+    }
+    let teclas = [press(VK_CONTROL, false), press(VK_ESCAPE, false), press(VK_ESCAPE, true), press(VK_CONTROL, true)];
+    unsafe { SendInput(&teclas, size_of::<INPUT>() as i32) == teclas.len() as u32 }
+}
+
 /// Press Ctrl+V for the user.
 pub fn paste() {
     unsafe {
@@ -345,7 +356,9 @@ unsafe extern "system" fn hook(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
             if k.dwExtraInfo != OURS {
                 let down = matches!(w.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN);
                 let injected = k.flags.contains(LLKHF_INJECTED);
+                let inicio_externo = INICIO_EXTERNO.load(Relaxed);
                 let on = On {
+                    inicio_externo,
                     win_only: WIN_ONLY.load(Relaxed),
                     win: WIN.load(Relaxed),
                     alt_tab: ALT_TAB.load(Relaxed),
@@ -354,7 +367,7 @@ unsafe extern "system" fn hook(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
                     notes: NOTES.load(Relaxed),
                     switching: SWITCHING.load(Relaxed),
                     // Tried out before it matters: once Windows has seen Win it is too late.
-                    deaf: down && matches!(VIRTUAL_KEY(k.vkCode as u16), VK_LWIN | VK_RWIN) && !mask_key(),
+                    deaf: !inicio_externo && down && matches!(VIRTUAL_KEY(k.vkCode as u16), VK_LWIN | VK_RWIN) && !mask_key(),
                 };
                 let v = STATE.with_borrow_mut(|(m, post)| {
                     let held = |v: VIRTUAL_KEY| GetAsyncKeyState(v.0 as i32) < 0;
@@ -436,7 +449,7 @@ pub fn stop() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    const ALL: On = On { win_only: false, win: true, alt_tab: true, volume: true, clips: true, notes: true, switching: false, deaf: false };
+    const ALL: On = On { inicio_externo: false, win_only: false, win: true, alt_tab: true, volume: true, clips: true, notes: true, switching: false, deaf: false };
     fn run(m: &mut Machine, on: &On, keys: &[(u16, bool)]) -> Vec<Verdict> {
         keys.iter().map(|k| m.step(k.0, k.1, on, 0, false)).collect()
     }
@@ -459,7 +472,7 @@ mod tests {
     }
     #[test]
     fn game_mode_keeps_win_combinations_native() {
-        let on = On { win_only: true, win: false, alt_tab: false, volume: false, clips: false, notes: false, switching: false, deaf: false };
+        let on = On { inicio_externo: false, win_only: true, win: false, alt_tab: false, volume: false, clips: false, notes: false, switching: false, deaf: false };
         for win in [LWIN, VK_RWIN.0] {
             let press = [(win, true), (win, false)];
             assert_eq!(run(&mut Machine::default(), &on, &press)[1], Verdict { swallow: false, mask: true, key: Some(Key::Win) });
@@ -508,7 +521,7 @@ mod tests {
     #[test]
     fn game_switcher_works_with_or_without_start() {
         for win_only in [false, true] {
-            let on = On { win_only, win: false, alt_tab: true, volume: false, clips: false, notes: false, switching: false, deaf: false };
+            let on = On { inicio_externo: false, win_only, win: false, alt_tab: true, volume: false, clips: false, notes: false, switching: false, deaf: false };
             let mut m = Machine::default();
             let start = run(&mut m, &on, &[(ALT, true), (TAB, true)]);
             assert_eq!(start[1], Verdict { swallow: true, mask: false, key: Some(Key::Switch(false)) });
@@ -716,6 +729,21 @@ mod tests {
         m.step(ALT, true, &ALL, 0, false);
         m.agree(LWIN, Held { win: false, alt: false, shift: false, ctrl: false }, 0);
         assert_eq!(run(&mut m, &ALL, &[(LWIN, true), (LWIN, false)])[1].key, Some(Key::Win));
+    }
+    #[test]
+    fn inicio_externo_delega_el_menu_y_conserva_los_atajos() {
+        let on = On { inicio_externo: true, ..ALL };
+        for tecla in [LWIN, VK_RWIN.0] {
+            let v = run(&mut Machine::default(), &on, &[(tecla, true), (tecla, false)]);
+            assert!(v.iter().all(|v| *v == Verdict::default()));
+        }
+        let ctrl_esc = [(VK_LCONTROL.0, true), (VK_ESCAPE.0, true), (VK_ESCAPE.0, false), (VK_LCONTROL.0, false)];
+        assert!(run(&mut Machine::default(), &on, &ctrl_esc).iter().all(|v| *v == Verdict::default()));
+        for (tecla, accion) in [(VK_A, Key::Quick), (VK_S, Key::Search), (VK_N, Key::Notifications), (VK_V, Key::Clips), (VK_1, Key::App(0, false))] {
+            let v = run(&mut Machine::default(), &on, &[(LWIN, true), (tecla.0, true), (tecla.0, false), (LWIN, false)]);
+            assert_eq!(v[1].key, Some(accion));
+            assert!(v[1].swallow && v[2].swallow && v[3].mask && v[3].key.is_none());
+        }
     }
     #[test]
     fn ctrl_esc_opens_start() {

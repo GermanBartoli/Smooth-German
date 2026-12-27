@@ -26,7 +26,7 @@ pub fn draw(ui: &mut Ui, step: u8) {
             let h = ui.para(tr("A floating bar instead of the taskbar, and one pill in the middle that turns into whatever you need: music, search, notes, a timer."), a, 14.0, c.dim);
             a.cut_top(h + 20.0);
             for (gl, t) in [
-                (g::KEYBOARD, tr("The Windows key opens Start and search")),
+                (g::KEYBOARD, "Win abre Start11 o Inicio de Windows. Win+S abre la búsqueda."),
                 (g::SHIELD, tr("No account, no tracking, everything stays on this PC")),
                 (g::RESTART, tr("Quit at any time and your taskbar comes back")),
             ] {
@@ -60,7 +60,7 @@ pub fn draw(ui: &mut Ui, step: u8) {
             type Row<'a> = (&'a str, &'a str, bool, Act);
             let rows: [Row; 3] = [
                 (tr("Replace the taskbar"), tr("The Windows taskbar hides while this runs"), g.replace_taskbar, Act::Set(Rc::new(|c| c.general.replace_taskbar ^= true))),
-                (tr("Windows key and Alt+Tab"), tr("Open Start and the window switcher from here"), g.win_key && g.alt_tab, {
+                ("Atajos de Windows y Alt+Tab", "Buscar, abrir ajustes rápidos y cambiar de ventana", g.win_key && g.alt_tab, {
                     let on = !(g.win_key && g.alt_tab);
                     Act::Set(Rc::new(move |c| (c.general.win_key, c.general.alt_tab) = (on, on)))
                 }),

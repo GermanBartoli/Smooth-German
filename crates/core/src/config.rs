@@ -153,6 +153,8 @@ pub struct General {
     pub size: Size,
     pub replace_taskbar: bool,
     pub win_key: bool,
+    /// Delega Inicio al menú del sistema, incluido Start11 si está activo.
+    pub inicio_externo: bool,
     pub alt_tab: bool,
     pub media_keys: bool,
     /// Win+V opens our list of copied things.
@@ -310,6 +312,7 @@ impl Default for General {
             size: Size::Normal,
             replace_taskbar: true,
             win_key: true,
+            inicio_externo: true,
             alt_tab: true,
             media_keys: true,
             clips_key: true,
