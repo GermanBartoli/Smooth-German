@@ -331,6 +331,13 @@ impl App {
             return self.let_go();
         }
         let (x, y) = self.screens[n].desktop_point(sx, sy);
+        // Un clic rápido en el borde puede llegar antes de que termine la espera para mostrar la barra.
+        let pantalla = &self.screens[n];
+        if self.waiting(Tick::Reveal) && pantalla.side != Side::Here && !self.covered.contains(&pantalla.m.id) && self.at_edge(pantalla) {
+            self.revealed = Some(pantalla.m.id);
+            self.cancel(Tick::Reveal);
+            self.look_around();
+        }
         self.point(n, Some((x, y)));
         self.hide_tip();
         self.show_focus(None);

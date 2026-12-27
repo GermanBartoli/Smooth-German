@@ -62,7 +62,6 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     // Like everything next to a panel, it leaves when there is no room for both.
     placed.extend(corner.filter(|c| placed.last().is_none_or(|p| p.x + p.w + GAP <= c.x)));
     let bottom = st.cfg.bar.edge == Edge::Bottom;
-    let line = if bottom { ctx.h - MARGIN - bar::PILL_H / 2.0 } else { MARGIN + bar::PILL_H / 2.0 };
     let place = |p: Placed<Island>| {
         let rest = if p.kind == Island::Pill { bar::PILL_H } else { bar::H };
         let h = match grown {
@@ -70,8 +69,14 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
             _ if p.kind == Island::Pill => bar::pill_height(st),
             _ => bar::H,
         };
-        // Panels grow away from the edge.
-        (p.kind, rect(p.x, if bottom { line + rest / 2.0 - h } else { line - rest / 2.0 }, p.w, h))
+        // Las islas inferiores llegan al último píxel. Los paneles abiertos conservan su margen.
+        let margen = MARGIN + (bar::PILL_H - rest) / 2.0;
+        let y = match grown {
+            _ if !bottom => margen,
+            Some((i, _)) if i == p.kind => ctx.h - margen - h,
+            _ => ctx.h - h,
+        };
+        (p.kind, rect(p.x, y, p.w, h))
     };
     placed.into_iter().map(place).collect()
 }
@@ -143,6 +148,23 @@ mod tests {
         }
         let width = bar::size(&st, &sh, ctx, Island::Tray).0;
         assert!(width > 42.0 && width <= ctx.w * 0.2);
+    }
+
+    #[test]
+    fn barra_oculta_llega_al_ultimo_pixel_al_aparecer() {
+        let sh = shared();
+        for escala in [1.0, 1.14, 1.25, 1.5, 2.0] {
+            let (mut ctx, mut st) = screen(1920.0 / escala, 1080.0 / escala);
+            st.cfg.bar.hide = smooth_core::config::Hide::Always;
+            st.cfg.bar.order.push(Island::ShowDesktop);
+            let fila = islands(&st, &sh, &mut ctx, None);
+            assert!(fila.iter().any(|(i, _)| *i == Island::Apps));
+            for (_, r) in fila {
+                let fisico = crate::surface::px(r, escala);
+                assert_eq!(fisico.bottom(), 1080.0);
+                assert!(r.contains(r.cx(), 1079.0 / escala));
+            }
+        }
     }
 
     #[test]

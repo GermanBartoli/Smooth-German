@@ -681,7 +681,14 @@ impl Overlay {
                 self.to_the_edge(st, i, f.rect).contains(x, y).then(|| ((x - f.rect.x).min(f.rect.w - 1.0), f.rect.h / 2.0))
             };
             let (lx, ly) = f.local(x, y).or_else(below)?;
-            Some((s, f.page.hit(lx, ly)))
+            let lugar = f.page.hit(lx, ly).or_else(|| {
+                if st.cfg.bar.edge == Edge::Bottom && matches!(f.what, What::Island(_)) && ly >= f.rect.h / 2.0 {
+                    boton_inferior(lx, f.page.out.spots.iter().map(|b| b.r))
+                } else {
+                    None
+                }
+            });
+            Some((s, lugar))
         })
     }
     pub fn spot(&self, s: Slot, p: Place) -> Option<(&Spot, Rect)> {
@@ -800,8 +807,8 @@ impl Overlay {
     /// An island rises to meet the pointer.
     pub fn lift(&self, st: &State, i: Island, up: bool, motion: Motion) {
         let Some(s) = self.surface(Slot::Bar(i)).filter(|s| i != Island::Apps && (!up || matches!(s.what, What::Island(_)))) else { return };
-        let dy = if st.cfg.bar.edge == Edge::Bottom { -3.0 } else { 3.0 } * self.scale;
-        let _ = s.glass.lift(if up && !motion.reduced { dy.round() } else { 0.0 }, motion.follow());
+        let subir = up && !motion.reduced && st.cfg.bar.edge == Edge::Top;
+        let _ = s.glass.lift(if subir { (3.0 * self.scale).round() } else { 0.0 }, motion.follow());
     }
     /// Would something of this size show here, with the pointer there on the desktop?
     pub fn touches(&self, (w, h): (f32, f32), at: (i32, i32)) -> bool {
@@ -941,6 +948,12 @@ impl Drop for Overlay {
     }
 }
 
+/// Completa los huecos entre botones de una misma isla sin cambiar el dibujo de los iconos.
+fn boton_inferior(x: f32, botones: impl Iterator<Item = Rect>) -> Option<Place> {
+    let distancia = |r: Rect| (r.x - x).max(x - r.right()).max(0.0);
+    botones.enumerate().min_by(|a, b| distancia(a.1).total_cmp(&distancia(b.1))).map(|(i, _)| Place::Chrome(i))
+}
+
 #[derive(Debug, PartialEq)]
 enum ThumbPlan {
     Clear,
@@ -967,6 +980,20 @@ fn plan_thumbs(list: &[(isize, Rect)], shown: bool, pending_at: Option<Instant>,
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn clic_en_el_borde_cubre_inicio_las_apps_y_sus_separaciones() {
+        let botones = [rect(8.0, 4.0, 36.0, 32.0), rect(49.0, 3.0, 38.0, 34.0), rect(91.0, 3.0, 38.0, 34.0)];
+        for x in 0..136 {
+            let destino = match x {
+                0..=46 => 0,
+                47..=89 => 1,
+                _ => 2,
+            };
+            assert_eq!(boton_inferior(x as f32, botones.into_iter()), Some(Place::Chrome(destino)));
+        }
+        assert_eq!(boton_inferior(0.0, std::iter::empty()), None);
+    }
+
     #[test]
     fn refreshes_do_not_starve_pending_window_previews() {
         let t0 = Instant::now();

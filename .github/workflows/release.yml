@@ -120,7 +120,7 @@ jobs:
           grep -Fq 'inicio_externo: true' crates/core/src/config.rs
           echo "Smooth-German $v mantiene el menú de Start11 y los atajos de Smooth." > notes.md
           echo >> notes.md
-          echo "En Alt+Tab, el mouse solo cambia de ventana al hacer clic. Al soltar Alt se abre la ventana seleccionada con el teclado." >> notes.md
+          echo "La barra inferior llega al último píxel. Podés mostrarla y hacer clic en Inicio o en una aplicación sin subir el mouse." >> notes.md
           if [[ -n "$ORIGINAL" ]]; then
             echo "[Cambios de Smooth $ORIGINAL](https://github.com/fursonek/smooth/releases/tag/$ORIGINAL)" >> notes.md
           fi
