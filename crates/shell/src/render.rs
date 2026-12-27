@@ -88,6 +88,15 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
     let island = |s: &str| Island::ALL.iter().copied().find(|i| format!("{i:?}").to_lowercase() == s);
     Some(vec![match name {
         "bar" => return Some(vec![]),
+        "barra-centrada" => {
+            st.cfg.bar.order = vec![Island::Pill, Island::Apps, Island::Ai, Island::Status, Island::ShowDesktop];
+            st.cfg.ai.detail = smooth_core::config::Detail::Names;
+            st.accounts.retain(|p| p.id == "codex");
+            st.tasks.truncate(4);
+            st.now = st.day.at(20 * 60 + 3);
+            (st.track, st.code) = (None, None);
+            return Some(vec![]);
+        }
         "home" => What::Home,
         "month" => {
             st.month = true;

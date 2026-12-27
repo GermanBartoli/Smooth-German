@@ -9,7 +9,8 @@ Versión independiente de [Smooth](https://github.com/fursonek/smooth) para Wind
 - Ejecutá `smooth.exe` para probarlo durante la sesión. Con `--try` la barra aparece junto a la de Windows y los atajos siguen a cargo del sistema.
 - **Win**, **Ctrl+Esc** y el botón Inicio abren el menú registrado en Windows. **Win+S** conserva la búsqueda de Smooth. Podés cambiarlo en **Configuración → Atajos**.
 - Con la barra abajo y **Ocultar automáticamente → Siempre**, llevá el mouse hasta el borde inferior. Podés hacer clic en Inicio y en las aplicaciones sin levantar el puntero.
-- La campana resalta el contorno cuando hay avisos nuevos. Al hacer clic o pulsar **Win+N**, el panel se abre sobre la campana. Ver **Notificaciones** apaga el indicador y conserva la lista. El modo **No molestar** sigue activo si lo elegiste.
+- Si colocás el reloj al final de la barra o justo antes de **Mostrar escritorio**, el clima, la conexión, el sonido, la hora y la campana quedan a la derecha. Las aplicaciones se centran en la pantalla mientras haya espacio. Podés dejar el saludo a su izquierda y Codex a su derecha.
+- La campana se ilumina suavemente cuando hay avisos nuevos. Al hacer clic o pulsar **Win+N**, el panel se abre sobre la campana. Ver **Notificaciones** apaga el indicador y conserva la lista. El modo **No molestar** sigue activo si lo elegiste.
 - Para usar el Inicio de Smooth, desactivá **Usar Start11 o el Inicio de Windows** en **Configuración → Atajos**. Si existe `%LOCALAPPDATA%\Smooth-German\inicio.json`, la primera página usa la distribución local. La segunda conserva las aplicaciones y los anclajes de Smooth. Escribí para buscar y usá **Esc** para volver de una carpeta.
 - En **Alt+Tab**, avanzá con **Tab** o retrocedé con **Mayús+Tab**. Al soltar **Alt** se abre la ventana resaltada. Para elegir otra con el mouse, hacé clic en su miniatura.
 - Para salir y recuperar la barra usá `smooth.exe --quit`. Si hace falta, usá `smooth.exe --restore`.

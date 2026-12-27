@@ -38,17 +38,29 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     for i in items.iter_mut().filter(|i| i.kind == Island::Apps) {
         i.w = bar::size(st, sh, *ctx, Island::Apps).0;
     }
-    // At the end of the row, the button for the desktop goes to the corner, where Windows has its own. The rest stays in the middle.
+    // Respetar el orden elegido al arrastrar los bloques. Solo se fijan los del extremo derecho.
     let corner = items.pop_if(|i| i.kind == Island::ShowDesktop).map(|i| Placed { kind: i.kind, x: (ctx.w - MARGIN - i.w).floor(), w: i.w });
     let mut placed = row(&items, ctx.w, GAP);
     let corner = corner.filter(|c| {
-        let room = placed.last().is_none_or(|p| p.x + p.w + GAP <= c.x);
+        let room = placed.last().is_none_or(|p| p.kind == Island::Status || p.x + p.w + GAP <= c.x);
         if !room {
             items.push(Item { kind: c.kind, w: c.w });
             placed = row(&items, ctx.w, GAP);
         }
         room
     });
+    let mut estado = placed.pop_if(|p| p.kind == Island::Status);
+    if let Some(p) = &mut estado {
+        if let Some((Island::Status, (ancho, _))) = grown {
+            p.w = ancho;
+        }
+        let borde = corner.map_or((ctx.w - MARGIN).floor(), |c| c.x - GAP);
+        p.x = (borde - p.w).max(MARGIN);
+        centrar_aplicaciones(&mut placed, ctx.w, p.x - GAP);
+        if matches!(grown, Some((Island::Status, _))) {
+            placed.retain(|otro| otro.x + otro.w + GAP <= p.x);
+        }
+    }
     if let Some((i, s)) = grown {
         // A panel stays over its island, and one from the side opens away from the pill.
         let at = order.iter().position(|o| *o == i).unwrap_or(mid);
@@ -59,8 +71,12 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
         };
         placed = grow(&placed, i, s.0, hold, ctx.w, GAP, MARGIN);
     }
-    // Like everything next to a panel, it leaves when there is no room for both.
-    placed.extend(corner.filter(|c| placed.last().is_none_or(|p| p.x + p.w + GAP <= c.x)));
+    // Un panel expandido tiene prioridad sobre los vecinos que ya no entran.
+    for p in estado.into_iter().chain(corner) {
+        if placed.last().is_none_or(|otro| otro.x + otro.w + GAP <= p.x) {
+            placed.push(p);
+        }
+    }
     let bottom = st.cfg.bar.edge == Edge::Bottom;
     let place = |p: Placed<Island>| {
         let rest = if p.kind == Island::Pill { bar::PILL_H } else { bar::H };
@@ -79,6 +95,18 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
         (p.kind, rect(p.x, y, p.w, h))
     };
     placed.into_iter().map(place).collect()
+}
+
+/// El saludo y Codex acompañan a las aplicaciones sin alterar su centro.
+fn centrar_aplicaciones(fila: &mut [Placed<Island>], ancho: f32, limite: f32) {
+    let Some(apps) = fila.iter().find(|p| p.kind == Island::Apps) else { return };
+    let primero = fila[0].x;
+    let ultimo = fila[fila.len() - 1];
+    let centro = ((ancho - apps.w) / 2.0).round() - apps.x;
+    let ajuste = centro.min(limite - ultimo.x - ultimo.w).max(MARGIN - primero);
+    for p in fila {
+        p.x += ajuste;
+    }
 }
 
 /// Keep the whole row clear, even when a notification makes the pill taller.
@@ -220,6 +248,57 @@ mod tests {
             assert_eq!(r.bottom(), ctx.h - MARGIN - bar::PILL_H - 10.0);
         }
     }
+    #[test]
+    fn aplicaciones_centradas_y_reloj_junto_al_escritorio() {
+        use Island::*;
+        let sh = shared();
+        let (mut ctx, mut st) = screen(1920.0, 1080.0);
+        st.cfg.bar.order = vec![Pill, Apps, Ai, Status, ShowDesktop];
+        st.cfg.general.name = "Martina".into();
+        for ancho in [1536.4, 1920.0, 2560.0] {
+            ctx.w = ancho;
+            for cantidad in [0, 4, 9] {
+                st.tasks.resize(cantidad, Default::default());
+                for avisos in [true, false] {
+                    st.cfg.home.notifications = avisos;
+                    let fila = islands(&st, &sh, &mut ctx, None);
+                    let [(Pill, saludo), (Apps, apps), (Ai, codex), (Status, reloj), (ShowDesktop, escritorio)] = fila[..] else { panic!("{fila:?}") };
+                    assert!((apps.cx() - ancho / 2.0).abs() <= 0.5);
+                    assert_eq!(saludo.right() + GAP, apps.x);
+                    assert_eq!(apps.right() + GAP, codex.x);
+                    assert!(codex.right() + GAP <= reloj.x);
+                    assert_eq!(reloj.right() + GAP, escritorio.x);
+                    assert_eq!(escritorio.right(), (ancho - MARGIN).floor());
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn el_reloj_respeta_el_espacio_disponible() {
+        use Island::*;
+        let sh = shared();
+        let (mut ctx, mut st) = screen(1280.0, 900.0);
+        st.tasks.resize(40, Default::default());
+        for ancho in [800.0, 1024.0, 1280.0] {
+            ctx.w = ancho;
+            for orden in [vec![Pill, Apps, Ai, Status], vec![Pill, Apps, Ai, Status, ShowDesktop]] {
+                st.cfg.bar.order = orden;
+                for panel in [None, Some((Status, (384.0, 500.0))), Some((Pill, (456.0, 500.0)))] {
+                    let fila = islands(&st, &sh, &mut ctx, panel);
+                    let requerido = panel.map_or(Status, |(i, _)| i);
+                    assert!(fila.iter().any(|(i, _)| *i == requerido));
+                    assert!(fila.iter().all(|(_, r)| r.x >= MARGIN && r.right() <= ancho - MARGIN));
+                    assert!(fila.windows(2).all(|par| par[0].1.right() + GAP <= par[1].1.x));
+                    if panel.is_none() {
+                        assert_eq!(fila.last().unwrap().1.right(), ancho - MARGIN);
+                        assert!(fila.iter().any(|(i, _)| *i == Apps));
+                    }
+                }
+            }
+        }
+    }
+
     #[test]
     fn the_button_for_the_desktop_goes_to_the_corner() {
         let sh = shared();

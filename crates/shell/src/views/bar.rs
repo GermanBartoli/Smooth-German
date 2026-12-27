@@ -261,10 +261,10 @@ fn tray(f: &mut Flow, st: &State, ctx: Ctx) {
 }
 
 fn color_campana(c: Palette, cantidad: usize, denegado: bool) -> Color {
-    match (cantidad, denegado, c.dark) {
-        (0, _, _) | (_, true, _) => c.faint,
-        (_, _, true) => Color::WHITE,
-        _ => c.text,
+    if cantidad > 0 && !denegado {
+        c.text.alpha(0.85)
+    } else {
+        c.faint
     }
 }
 
@@ -329,15 +329,8 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                 let detalle = if st.notes_denied { tr("Windows is not sharing notifications").to_string() } else { cantidad.to_string() };
                 chunk(f, tr("Notifications"), detalle, Act::Notificaciones, &mut |f| {
                     let color = color_campana(c, cantidad, st.notes_denied);
-                    f.add(18.0, |ui, r| {
-                        ui.p.icon(g::BELL, r, 16.0, color);
-                        if cantidad > 0 && !st.notes_denied {
-                            // Reforzar solo el contorno, sin cambiar el tamaño del botón.
-                            for (dx, dy) in [(-0.45, 0.0), (0.45, 0.0), (0.0, -0.45), (0.0, 0.45)] {
-                                ui.p.icon(g::BELL, r.offset(dx, dy), 16.0, color);
-                            }
-                        }
-                    });
+                    // El glifo de Windows queda un píxel por debajo del centro del botón.
+                    f.add(18.0, |ui, r| ui.p.icon(g::BELL, r.offset(0.0, -1.0), 16.0, color));
                 });
             }
             f.gap(6.0);
@@ -806,10 +799,12 @@ mod tests {
     #[test]
     fn campana_solo_destaca_los_avisos_disponibles() {
         use super::*;
-        let paleta = Palette::new(true, Color::WHITE, 0.5);
-        assert_eq!(color_campana(paleta, 0, false), paleta.faint);
-        assert_eq!(color_campana(paleta, 1, false), Color::WHITE);
-        assert_eq!(color_campana(paleta, 3, true), paleta.faint);
+        for oscuro in [true, false] {
+            let paleta = Palette::new(oscuro, Color::WHITE, 0.5);
+            assert_eq!(color_campana(paleta, 0, false), paleta.faint);
+            assert_eq!(color_campana(paleta, 1, false), paleta.text.alpha(0.85));
+            assert_eq!(color_campana(paleta, 3, true), paleta.faint);
+        }
     }
 
     #[test]
