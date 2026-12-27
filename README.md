@@ -11,6 +11,10 @@ Versión independiente de [Smooth](https://github.com/fursonek/smooth) para Wind
 - Para salir y recuperar la barra usá `smooth.exe --quit`. Si hace falta, usá `smooth.exe --restore`.
 - Configuración propia en `%LOCALAPPDATA%\Smooth-German`. El actualizador solo acepta ejecutables del fork y pide que confirmes la instalación.
 
+## Actualizaciones
+
+[GitHub Actions](https://github.com/GermanBartoli/Smooth-German/actions/workflows/release.yml) revisa a diario las versiones estables del proyecto original. Integra cada versión en una copia aislada, ejecuta las pruebas en Windows y publica el ejecutable con su SHA-256. Los conflictos o cambios en los flujos de publicación requieren revisión manual. El actualizador de la PC consulta únicamente las versiones de Smooth-German.
+
 ## Documentación original de Smooth
 
 La descripción y las imágenes siguientes corresponden al proyecto original. En esta edición cambian el menú predeterminado, las rutas y el origen de las actualizaciones.

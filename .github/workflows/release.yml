@@ -1,37 +1,112 @@
 name: release
 on:
+  workflow_dispatch:
+  schedule:
+    - cron: "24 10 * * *"
   push:
     tags: ["v*"]
 
 permissions: {}
-
-env:
-  TAG: ${{ github.ref_name }}
+concurrency: publicar-smooth-german
 
 jobs:
-  # Everything that runs code of others, such as the build scripts of libraries, happens here and may only read.
+  preparar:
+    if: github.repository == 'GermanBartoli/Smooth-German' && (github.ref == 'refs/heads/main' || github.ref_type == 'tag')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      commit: ${{ steps.integracion.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Buscar la última versión estable sin duplicar publicaciones
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          if [[ "$GITHUB_REF_TYPE" != tag ]]; then
+            tag=$(gh api repos/fursonek/smooth/releases/latest --jq .tag_name)
+          fi
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          publicadas=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq '.[].tag_name')
+          if grep -Fxq "$tag" <<< "$publicadas"; then
+            echo "Ya se publicó $tag"
+            exit 0
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: Integrar en una copia aislada y detenerse ante conflictos
+        id: integracion
+        if: steps.version.outputs.tag
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          if [[ "$GITHUB_REF_TYPE" != tag ]]; then
+            git fetch --no-tags https://github.com/fursonek/smooth.git "refs/tags/$TAG"
+            if ! git merge-base --is-ancestor FETCH_HEAD HEAD; then
+              git config user.name "German Bartoli"
+              git config user.email "$(git log -1 --author='^German Bartoli <' --format=%ae)"
+              git merge --no-ff --no-commit FETCH_HEAD
+              git diff --cached --quiet -- .github/workflows || { echo "::error::Revisar los cambios en los flujos antes de integrar."; exit 1; }
+              {
+                echo "Integrar Smooth $TAG en Smooth-German"
+                echo
+                echo "Incorpora la versión estable del proyecto original."
+                echo "Conserva la integración con Start11 y el actualizador del fork."
+                echo "Valida la compilación y las pruebas antes de publicar."
+                echo
+                git diff --cached --numstat | awk -F '\t' '{print $3 " — " $1 " líneas agregadas y " $2 " eliminadas."}'
+              } | git commit -F -
+            fi
+          fi
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          git bundle create fuente.bundle HEAD
+      - uses: actions/upload-artifact@v4
+        if: steps.version.outputs.tag
+        with:
+          name: fuente
+          path: fuente.bundle
+          retention-days: 1
+
   build:
+    needs: preparar
+    if: needs.preparar.outputs.tag
     runs-on: windows-latest
     permissions:
       contents: read
+    env:
+      TAG: ${{ needs.preparar.outputs.tag }}
+      COMMIT: ${{ needs.preparar.outputs.commit }}
     defaults:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
         with:
-          persist-credentials: false
-      - name: The tag, the program and the changelog agree
+          name: fuente
+          path: descarga
+      - name: Verificar el código y la versión
         run: |
+          git init
+          git fetch --no-tags descarga/fuente.bundle HEAD
+          test "$(git rev-parse FETCH_HEAD)" = "$COMMIT"
+          git checkout --detach "$COMMIT"
           v="${TAG#v}"
-          grep -qx "version = \"$v\"" Cargo.toml
-          awk -v v="$v" '/^## /{on = ($2 == v)} on && !/^## /' CHANGELOG.md > notes.md
-          grep -q '[^[:space:]]' notes.md
+          grep -Fxq "version = \"$v\"" Cargo.toml
+          grep -Fq 'pub const REPO: &str = "GermanBartoli/Smooth-German"' crates/core/src/release.rs
+          grep -Fq 'inicio_externo: true' crates/core/src/config.rs
+          echo "Smooth-German $v mantiene el menú de Start11 y los atajos de Smooth." > notes.md
+          echo >> notes.md
+          echo "[Cambios de Smooth $v](https://github.com/fursonek/smooth/releases/tag/$TAG)" >> notes.md
       - run: rustup update stable --no-self-update && rustup default stable
       - run: cargo test --workspace --locked
       - run: cargo build --release --locked -p smooth-shell
-      - name: It says what it should
-        run: test "$(target/release/smooth.exe --version | tr -d '\r')" = "Smooth ${TAG#v}"
+      - name: Verificar la identidad del ejecutable
+        run: test "$(target/release/smooth.exe --version | tr -d '\r')" = "Smooth-German ${TAG#v}"
       - run: mkdir out && cp target/release/smooth.exe notes.md out && cd out && sha256sum -t smooth.exe > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
@@ -39,9 +114,8 @@ jobs:
           path: out
           if-no-files-found: error
 
-  # Only this may write, and it runs nothing but the steps below.
   publish:
-    needs: build
+    needs: [preparar, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -49,26 +123,33 @@ jobs:
       attestations: write
       artifact-metadata: write
     env:
-      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.preparar.outputs.tag }}
+      COMMIT: ${{ needs.preparar.outputs.commit }}
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: fuente
+          path: fuente
       - uses: actions/download-artifact@v4
         with:
           name: release
           path: out
       - run: sha256sum --check --strict SHA256SUMS.txt
         working-directory: out
-      - name: Attest build provenance
+      - name: Atestiguar el origen del ejecutable
         uses: actions/attest@v4
         with:
           subject-path: out/smooth.exe
-      # Running copies look for a file of this name, and compare it with the sum GitHub keeps.
-      - run: gh release create "$TAG" out/smooth.exe out/SHA256SUMS.txt --verify-tag --title "Smooth ${TAG#v}" --notes-file out/notes.md
-      # The version is out by now, so a Discord that does not answer must not make this look like a failure.
-      - name: Tell the Discord server
-        continue-on-error: true
+      - name: Publicar solo el commit probado sin sobrescribir cambios concurrentes
         env:
-          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
-        run: python3 .github/announce.py "$TAG" out/notes.md
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch --no-tags fuente/fuente.bundle HEAD
+          test "$(git rev-parse FETCH_HEAD)" = "$COMMIT"
+          if [[ "$GITHUB_REF_TYPE" != tag ]]; then
+            git push --atomic origin "$COMMIT:refs/heads/main" "$COMMIT:refs/tags/$TAG"
+          fi
+          gh release create "$TAG" out/smooth.exe out/SHA256SUMS.txt --verify-tag --title "Smooth-German ${TAG#v}" --notes-file out/notes.md
