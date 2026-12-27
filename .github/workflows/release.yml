@@ -118,9 +118,9 @@ jobs:
           grep -Fxq "version = \"$v\"" Cargo.toml
           grep -Fq 'pub const REPO: &str = "GermanBartoli/Smooth-German"' crates/core/src/release.rs
           grep -Fq 'inicio_externo: true' crates/core/src/config.rs
-          echo "Smooth-German $v agrega una campana de notificaciones junto al reloj." > notes.md
+          echo "Smooth-German $v abre las notificaciones sobre la campana, tanto con un clic como con Win+N." > notes.md
           echo >> notes.md
-          echo "El menú Inicio admite distribuciones locales con carpetas, accesos y búsqueda sin requerir Start11." >> notes.md
+          echo "La campana muestra un punto de color mientras quedan avisos pendientes." >> notes.md
           if [[ -n "$ORIGINAL" ]]; then
             echo "[Cambios de Smooth $ORIGINAL](https://github.com/fursonek/smooth/releases/tag/$ORIGINAL)" >> notes.md
           fi

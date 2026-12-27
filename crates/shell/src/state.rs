@@ -25,6 +25,8 @@ use std::time::{Duration, Instant};
 pub enum What {
     Island(Island),
     Home,
+    /// El panel de inicio abierto desde la campana conserva su posición al cambiar de pestaña.
+    Avisos,
     Start,
     Code,
     /// What was copied, to choose from.

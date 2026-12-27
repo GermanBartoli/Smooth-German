@@ -46,7 +46,7 @@ pub struct Cargo {
 
 /// Which island a panel grows out of, if it does.
 pub fn grows_from(st: &State, w: &What) -> Option<Island> {
-    if st.cfg.bar.floating_panels || *w == What::Start && st.inicio.is_some() {
+    if st.cfg.bar.floating_panels || *w == What::Avisos || *w == What::Start && st.inicio.is_some() {
         None
     } else {
         panel_owner(w)
@@ -57,7 +57,7 @@ pub fn grows_from(st: &State, w: &What) -> Option<Island> {
 pub fn panel_owner(w: &What) -> Option<Island> {
     match w {
         What::Home | What::Start | What::Code | What::Clips | What::Shot | What::Update => Some(Island::Pill),
-        What::Quick(_) => Some(Island::Status),
+        What::Quick(_) | What::Avisos => Some(Island::Status),
         _ => None,
     }
 }
@@ -319,7 +319,7 @@ impl Overlay {
     pub fn refresh(&mut self, st: &State, motion: Motion, shown: &Shown, dirty: u32) -> Result<()> {
         let sh = self.gfx.shared.clone();
         let mine = |p: &Option<Panel>| p.clone().filter(|p| p.monitor == self.m.id);
-        let (panel, menu, tip) = (mine(&shown.panel), mine(&shown.menu), mine(&shown.picker).or_else(|| mine(&shown.tip)));
+        let (mut panel, menu, tip) = (mine(&shown.panel), mine(&shown.menu), mine(&shown.picker).or_else(|| mine(&shown.tip)));
         let grown = panel.as_ref().and_then(|p| Some((grows_from(st, &p.what)?, views::size(st, &sh, self.ctx, &p.what))));
         let mut places = layout::islands(st, &sh, &mut self.ctx, grown);
         // Adding a pin changes the width of the whole bar. Keep the switches under the pointer.
@@ -404,6 +404,12 @@ impl Overlay {
         }
         let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale, lens: &self.lens };
 
+        // La barra puede moverse al cambiar el título de la canción o al aparecer otra aplicación.
+        if let Some(p) = panel.as_mut().filter(|p| p.what == What::Avisos) {
+            if let Some(estado) = self.surface(Slot::Bar(Island::Status)) {
+                p.from = origen_campana(estado.rect, &estado.page.out.spots);
+            }
+        }
         // What floats: at most one popover, one sheet, one menu, one tooltip.
         let floating = |p: &Option<Panel>, sheet: bool| p.clone().filter(|p| grown.is_none() && in_the_middle(&p.what) == sheet);
         let apps = places.iter().find(|i| i.0 == Island::Apps && st.cfg.bar.magnify).map(|i| i.1);
@@ -419,7 +425,7 @@ impl Overlay {
                 What::Menu(_) => layout::at(st, cx.ctx, p.from.x, p.from.y, s),
                 // Magnified apps reach above the bar.
                 What::Tip(_) => layout::above(st, cx.ctx, p.from, s, if apps.is_some_and(|a| a.contains(p.from.cx(), p.from.cy())) { 19.0 } else { 9.0 }),
-                w if st.cfg.bar.floating_panels && panel_owner(w).is_some() => layout::popover(st, cx.ctx, p.from, s),
+                w if *w == What::Avisos || st.cfg.bar.floating_panels && panel_owner(w).is_some() => layout::popover(st, cx.ctx, p.from, s),
                 _ => layout::above(st, cx.ctx, p.from, s, 10.0),
             }
         };
@@ -953,6 +959,10 @@ impl Drop for Overlay {
     }
 }
 
+fn origen_campana(estado: Rect, botones: &[Spot]) -> Rect {
+    botones.iter().find(|b| matches!(b.act, Act::Notificaciones)).map_or(estado, |b| b.r.offset(estado.x, estado.y))
+}
+
 /// Completa los huecos entre botones de una misma isla sin cambiar el dibujo de los iconos.
 fn boton_inferior(x: f32, botones: impl Iterator<Item = Rect>) -> Option<Place> {
     let distancia = |r: Rect| (r.x - x).max(x - r.right()).max(0.0);
@@ -1030,6 +1040,37 @@ mod tests {
             assert_eq!(grows_from(&st, &What::Widget(Island::Github)), None);
         }
     }
+    #[test]
+    fn los_avisos_se_abren_sobre_la_campana_aunque_se_mueva_la_barra() {
+        use crate::ui::Ui;
+        use windows::Win32::System::WinRT::*;
+        let opciones = DispatcherQueueOptions { dwSize: size_of::<DispatcherQueueOptions>() as u32, threadType: DQTYPE_THREAD_CURRENT, apartmentType: DQTAT_COM_STA };
+        let _cola = unsafe { CreateDispatcherQueueController(opciones) }.unwrap();
+        let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "es", accent: None };
+        let mut st = State::new(Default::default(), look);
+        let ctx = Ctx { apps: 6, monitor: 1, w: 1920.0, h: 1080.0 };
+        let gfx = Gfx::new().unwrap();
+        let (w, h) = views::bar::size(&st, &gfx.shared, ctx, Island::Status);
+        for flotante in [true, false] {
+            st.cfg.bar.floating_panels = flotante;
+            assert_eq!(grows_from(&st, &What::Avisos), None);
+            gfx.offscreen(w as u32, h as u32, 1.0, |p| {
+                let mut ui = Ui::new(p, &st, ctx);
+                views::bar::draw(&mut ui, Island::Status);
+                let botones = &ui.out.spots;
+                let campana = botones.last().unwrap();
+                assert!(matches!(campana.act, Act::Notificaciones));
+                for x in [1012.0, 1180.0] {
+                    let origen = origen_campana(rect(x, 1040.0, w, h), botones);
+                    let panel = layout::popover(&st, ctx, origen, views::home::size(&st, ctx));
+                    assert_eq!(panel.cx(), x + campana.r.cx());
+                    assert!(panel.bottom() < origen.y);
+                }
+            })
+            .unwrap();
+        }
+    }
+
     #[test]
     fn the_bar_leaves_only_when_nobody_needs_it() {
         let away = Scene { away: true, ..Default::default() };

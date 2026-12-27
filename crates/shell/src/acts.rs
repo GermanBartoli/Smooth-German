@@ -52,7 +52,7 @@ impl App {
                 let from = matches!(w, What::Windows(_)).then_some(at.from);
                 self.open(w, Some(at.monitor), from)
             }
-            Act::Notificaciones => self.key(smooth_platform::keys::Key::Notifications),
+            Act::Notificaciones => self.abrir_avisos(at.monitor, Some(at.from)),
             Act::CambiarInicio(vista) => {
                 self.st.vista_inicio = vista;
                 self.focus = None;
