@@ -118,9 +118,9 @@ jobs:
           grep -Fxq "version = \"$v\"" Cargo.toml
           grep -Fq 'pub const REPO: &str = "GermanBartoli/Smooth-German"' crates/core/src/release.rs
           grep -Fq 'inicio_externo: true' crates/core/src/config.rs
-          echo "Smooth-German $v centra las aplicaciones y ubica el reloj con el clima, la conexión y el sonido junto a Mostrar escritorio cuando están al final de la barra." > notes.md
+          echo "Smooth-German $v corrige la primera pulsación de la tecla Windows después de desbloquear la PC." > notes.md
           echo >> notes.md
-          echo "La campana queda centrada y avisa con un contorno más suave, sin engrosar el borde superior." >> notes.md
+          echo "Si usás el Inicio de Smooth, vuelve a abrirse desde la primera pulsación después de bloquear con Win+L. Se conserva la opción de usar el menú de Windows o Start11." >> notes.md
           if [[ -n "$ORIGINAL" ]]; then
             echo "[Cambios de Smooth $ORIGINAL](https://github.com/fursonek/smooth/releases/tag/$ORIGINAL)" >> notes.md
           fi

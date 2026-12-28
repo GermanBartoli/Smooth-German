@@ -255,7 +255,10 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                 _ => push(Ev::Power),
             },
             WM_WTSSESSION_CHANGE => match w.0 as u32 {
-                WTS_SESSION_LOCK => push(Ev::Visible(false)),
+                WTS_SESSION_LOCK => {
+                    smooth_platform::keys::sesion_bloqueada();
+                    push(Ev::Visible(false));
+                }
                 WTS_SESSION_UNLOCK => push(Ev::Visible(true)),
                 _ => {}
             },

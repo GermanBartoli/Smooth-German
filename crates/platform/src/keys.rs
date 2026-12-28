@@ -48,6 +48,14 @@ pub static NOTES: AtomicBool = AtomicBool::new(false);
 /// Set by the shell while the window switcher is open.
 pub static SWITCHING: AtomicBool = AtomicBool::new(false);
 static THREAD: AtomicU32 = AtomicU32::new(0);
+static BLOQUEO_PENDIENTE: AtomicBool = AtomicBool::new(false);
+
+/// Al bloquear, Windows puede recibir la liberación de Win+L en otro escritorio.
+/// El hilo del teclado descarta el estado anterior antes de procesar la próxima tecla.
+pub fn sesion_bloqueada() {
+    BLOQUEO_PENDIENTE.store(true, Relaxed);
+}
+
 /// When keys for a screenshot were pressed last, in milliseconds since the start of Windows; 0 for never.
 static SNIP: AtomicU64 = AtomicU64::new(0);
 
@@ -132,6 +140,12 @@ struct Held {
 }
 
 impl Machine {
+    fn limpiar_tras_bloqueo(&mut self) {
+        if BLOQUEO_PENDIENTE.swap(false, Relaxed) {
+            *self = Self::default();
+        }
+    }
+
     /// Some releases never arrive: after Win+L they go to the lock screen, and a program
     /// running as administrator keeps its keys to itself. Without this the letters typed next
     /// would be taken for shortcuts.
@@ -370,6 +384,7 @@ unsafe extern "system" fn hook(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
                     deaf: !inicio_externo && down && matches!(VIRTUAL_KEY(k.vkCode as u16), VK_LWIN | VK_RWIN) && !mask_key(),
                 };
                 let v = STATE.with_borrow_mut(|(m, post)| {
+                    m.limpiar_tras_bloqueo();
                     let held = |v: VIRTUAL_KEY| GetAsyncKeyState(v.0 as i32) < 0;
                     let v = VIRTUAL_KEY(k.vkCode as u16);
                     if v == VK_SNAPSHOT || down && v == VK_S && held(VK_SHIFT) && (held(VK_LWIN) || held(VK_RWIN)) {
@@ -615,6 +630,25 @@ mod tests {
         // Win+3, and Win is let go first: what repeats now is typed.
         let v = run(&mut m, &ALL, &[(LWIN, true), (0x33, true), (LWIN, false), (0x33, true), (0x33, false)]);
         assert!(v[1].swallow && !v[3].swallow && !v[4].swallow);
+    }
+    #[test]
+    fn primera_pulsacion_de_windows_despues_de_bloquear() {
+        for win in [LWIN, VK_RWIN.0] {
+            let mut m = Machine::default();
+            let pulsar = |m: &mut Machine, vk, abajo, sostenida, ms| {
+                m.limpiar_tras_bloqueo();
+                m.agree(vk, Held { win: sostenida, alt: false, shift: false, ctrl: false }, ms);
+                m.step(vk, abajo, &ALL, ms, false)
+            };
+            assert_eq!(pulsar(&mut m, win, true, false, 0), Verdict::default());
+            assert_eq!(pulsar(&mut m, VK_L.0, true, true, 50), Verdict::default());
+            // Las dos teclas se sueltan fuera de Smooth. Al volver no hay ninguna letra intermedia.
+            sesion_bloqueada();
+            for ms in [2600, 3000] {
+                assert_eq!(pulsar(&mut m, win, true, false, ms), Verdict::default());
+                assert_eq!(pulsar(&mut m, win, false, true, ms + 60), Verdict { swallow: false, mask: true, key: Some(Key::Win) });
+            }
+        }
     }
     #[test]
     fn a_release_that_never_came() {
