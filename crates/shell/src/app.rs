@@ -212,6 +212,7 @@ pub struct App {
     pub tray_click: Option<(usize, Instant)>,
     /// Apps being started, how many windows each had before, and how many hops are left.
     starting: Vec<(String, usize, u32)>,
+    pub orden_selector: Vec<isize>,
     pub switch_all: Vec<isize>,
     // What was copied; see `clips`.
     pub pasting: Option<crate::clips::Pasting>,
@@ -318,6 +319,7 @@ impl App {
             failed: 0,
             tray_click: None,
             starting: vec![],
+            orden_selector: vec![],
             switch_all: vec![],
             pasting: None,
             flight: None,
@@ -683,8 +685,9 @@ impl App {
                 }
             }
             Tick::Limits => {
-                jobs::limits(&self.link, &self.st.cfg.ai);
-                self.after(Tick::Limits, if self.st.cfg.bar.order.contains(&Island::Ai) { 60_000 } else { 600_000 });
+                let en_barra = self.st.cfg.bar.order.contains(&Island::Ai);
+                jobs::limits(&self.link, &self.st.cfg.ai, en_barra);
+                self.after(Tick::Limits, if en_barra { 60_000 } else { 600_000 });
             }
             Tick::Agents if self.st.cfg.alerts.agents != Agents::Off => {
                 let now = smooth_platform::agents::root().and_then(|r| smooth_platform::agents::stamp(&r));
@@ -1440,6 +1443,8 @@ impl App {
             // Its picture was looked for while there was no window to ask.
             self.to.loader.load(t.id.clone(), t.windows.first().copied());
         }
+        let frente = wins::root_owner(wins::foreground());
+        ordenar_selector(&mut self.orden_selector, &list, frente);
         let actualizar_tareas = st.tareas.is_some() && list != st.wins;
         if tasks != st.tasks || list != st.wins {
             self.dirty |= topic::APPS;
@@ -2189,7 +2194,7 @@ impl App {
         if was.alerts.agents != now.alerts.agents {
             self.after(Tick::Agents, 0);
         }
-        if was.ai != now.ai {
+        if was.ai != now.ai || was.bar.order.contains(&Island::Ai) != now.bar.order.contains(&Island::Ai) {
             self.after(Tick::Limits, 0);
         }
         if now.general.updates && !was.general.updates {
@@ -2289,6 +2294,19 @@ pub fn start(run: Run) -> Result<()> {
     Ok(())
 }
 
+// Win+D altera el orden de EnumWindows. Solo una activación cambia la prioridad del selector.
+fn ordenar_selector(orden: &mut Vec<isize>, ventanas: &[wins::Win], frente: isize) {
+    orden.retain(|h| ventanas.iter().any(|v| v.hwnd == *h));
+    for v in ventanas {
+        if v.hwnd == frente && !v.minimized {
+            orden.retain(|h| *h != frente);
+            orden.insert(0, frente);
+        } else if !orden.contains(&v.hwnd) {
+            orden.push(v.hwnd);
+        }
+    }
+}
+
 fn active_levels(listening: bool, playing: bool, incoming: [f32; os::audio::BANDS]) -> Option<[f32; os::audio::BANDS]> {
     (listening && playing).then_some(incoming)
 }
@@ -2296,6 +2314,19 @@ fn active_levels(listening: bool, playing: bool, incoming: [f32; os::audio::BAND
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mostrar_el_escritorio_conserva_el_orden_de_todas_las_ventanas() {
+        let lista = |ids: &[isize], minimizadas| {
+            ids.iter().map(|&hwnd| wins::Win { hwnd, title: String::new(), aumid: String::new(), exe: String::new(), pid: 1, minimized: minimizadas, monitor: 1 }).collect::<Vec<_>>()
+        };
+        let mut orden = vec![];
+        ordenar_selector(&mut orden, &lista(&[1, 2, 3, 4, 5, 6, 7], false), 1);
+        ordenar_selector(&mut orden, &lista(&[4, 5, 6, 7, 2, 1, 3], true), 0);
+        assert_eq!(orden, [1, 2, 3, 4, 5, 6, 7]);
+        ordenar_selector(&mut orden, &lista(&[3, 4, 5, 6, 7, 1, 8], false), 3);
+        assert_eq!(orden, [3, 1, 4, 5, 6, 7, 8]);
+    }
 
     #[test]
     fn step_aside_survives_native_start_menu_until_focus_leaves() {

@@ -12,6 +12,8 @@ Versión independiente de [Smooth](https://github.com/fursonek/smooth) para Wind
 - Si colocás el reloj al final de la barra o justo antes de **Mostrar escritorio**, el clima, la conexión, el sonido, la hora y la campana quedan a la derecha. Las aplicaciones se centran en la pantalla mientras haya espacio. Podés dejar el saludo a su izquierda y Codex a su derecha.
 - La campana se ilumina suavemente cuando hay avisos nuevos. Al hacer clic o pulsar **Win+N**, el panel se abre sobre la campana. Ver **Notificaciones** apaga el indicador y conserva la lista. El modo **No molestar** sigue activo si lo elegiste.
 - Para usar el Inicio de Smooth, desactivá **Usar Start11 o el Inicio de Windows** en **Configuración → Atajos**. Si existe `%LOCALAPPDATA%\Smooth-German\inicio.json`, la primera página usa la distribución local. La segunda conserva las aplicaciones y los anclajes de Smooth. Escribí para buscar y usá **Esc** para volver de una carpeta.
+- Después de **Win+D**, **Alt+Tab** vuelve a la última ventana activa y mantiene las demás en orden de uso. Desde una aplicación, salta a la anterior.
+- Con **Límites de IA** en la barra y Codex visible, Smooth consulta la cuota mediante la aplicación de Codex para Windows cada cinco minutos. Entre consultas usa las lecturas locales, incluso las de chats archivados. Al cambiar de cuenta descarta el dato anterior.
 - En **Alt+Tab**, avanzá con **Tab** o retrocedé con **Mayús+Tab**. Al soltar **Alt** se abre la ventana resaltada. Para elegir otra con el mouse, hacé clic en su miniatura.
 - **Win+Tab** abre la vista de tareas y la deja abierta al soltar las teclas. **Tab** avanza a la siguiente ventana y **Mayús+Tab** vuelve a la anterior, incluso si mantenés Windows presionada. Después de la última ventana volvés a la primera. También podés escribir para filtrar la lista.
 - **F6** alterna entre las ventanas y los escritorios. Usá las flechas para moverte y **Enter** para confirmar, o hacé clic en una miniatura. **Nuevo escritorio** crea uno en Windows. **Esc** o volver a pulsar **Win+Tab** cierran la vista.
@@ -187,7 +189,7 @@ else talks to the network only once you switch it on:
 | Weather | what you type to find your town, then its coordinates, to [Open-Meteo](https://open-meteo.com) |
 | GitHub activity | your public contributions page, once you enter a user name |
 | Calendars | the `.ics` addresses you add |
-| AI plan limits | the `https://` addresses you add, if any |
+| Límites de IA | Las direcciones `https://` que agregues y la consulta de cuota de la aplicación de Codex a OpenAI si se muestra en la barra. |
 
 Login codes are found by looking at notifications on your computer, stay there, and are never written to the disk unless you
 pin one. The clipboard list, pictures included, is a folder on your computer and nothing else. It can be switched off, and

@@ -406,7 +406,7 @@ pub fn agents(link: &Link) {
     });
 }
 /// Reads the limits the tools left on this computer, and whatever else the settings name.
-pub fn limits(link: &Link, cfg: &smooth_core::config::Ai) {
+pub fn limits(link: &Link, cfg: &smooth_core::config::Ai, en_barra: bool) {
     let (link, cfg) = (link.clone(), cfg.clone());
     thread("limits", move || {
         let f = claude_file();
@@ -420,7 +420,8 @@ pub fn limits(link: &Link, cfg: &smooth_core::config::Ai) {
         let home = cfg.codex.then(codex_home).flatten();
         let codex_since = home.as_ref().and_then(|p| age(&p.join("auth.json")));
         if let Some(home) = &home {
-            all.extend(codex(home.join("sessions"), codex_since));
+            let directa = en_barra && cfg.accounts.get("codex") != Some(&smooth_core::config::Seat::Hidden);
+            all.extend(codex::leer(home, codex_since, directa));
         }
         let files = t3_files();
         let mut t3: Vec<Plan> = files.iter().flatten().filter_map(|f| usage::t3(&std::fs::read_to_string(f).ok()?)).collect();
@@ -487,7 +488,9 @@ fn claude_app(f: Dated) -> Option<Plan> {
 fn codex_home() -> Option<PathBuf> {
     std::env::var_os("CODEX_HOME").filter(|p| !p.is_empty()).map(PathBuf::from).or_else(|| Some(PathBuf::from(std::env::var_os("USERPROFILE")?).join(".codex")))
 }
-fn codex(root: PathBuf, since: Option<i64>) -> Option<Plan> {
+mod codex;
+
+fn codex_local(home: &std::path::Path, since: Option<i64>) -> Option<Plan> {
     use std::io::{Read, Seek, SeekFrom};
     // Year, month, day: the newest folders are the last ones by name.
     let newest = |p: &PathBuf| {
@@ -496,10 +499,17 @@ fn codex(root: PathBuf, since: Option<i64>) -> Option<Plan> {
         v.reverse();
         v
     };
-    let days = newest(&root).into_iter().take(2).flat_map(|y| newest(&y).into_iter().take(2)).flat_map(|m| newest(&m).into_iter().take(4));
+    let days = newest(&home.join("sessions")).into_iter().take(2).flat_map(|y| newest(&y).into_iter().take(2)).flat_map(|m| newest(&m).into_iter().take(4));
     let mut files: Vec<_> = days.take(6).flat_map(|d| newest(&d)).filter_map(|f| Some((age(&f)?, f))).collect();
     files.sort_by_key(|f| std::cmp::Reverse(f.0));
     files.truncate(5);
+    // Al archivar, Codex mueve el archivo a una carpeta plana y conserva la fecha de modificación.
+    if since.is_some() {
+        let mut archivados: Vec<_> = newest(&home.join("archived_sessions")).into_iter().filter(|f| f.extension().is_some_and(|e| e == "jsonl")).filter_map(|f| Some((age(&f)?, f))).collect();
+        archivados.sort_by_key(|f| std::cmp::Reverse(f.0));
+        files.extend(archivados.into_iter().take(5));
+        files.sort_by_key(|f| std::cmp::Reverse(f.0));
+    }
     usage::newest_codex(&files, since, |f| {
         // The limits are repeated all the time, so the end of the file is enough.
         let mut f = std::fs::File::open(f).ok()?;

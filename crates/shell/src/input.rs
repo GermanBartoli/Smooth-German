@@ -1078,7 +1078,9 @@ impl App {
             }
             Key::RecorrerTareas(atras) => self.tecla_tareas(VK_TAB, atras),
             Key::Switch(back) => {
-                if self.st.tareas.take().is_some() {
+                let desde_tareas = self.st.tareas.take().is_some();
+                let primera = desde_tareas || self.st.switch.is_empty();
+                if desde_tareas {
                     self.preparar_selector();
                     self.dirty |= topic::VIEW;
                 } else if self.st.switch.is_empty() {
@@ -1086,7 +1088,8 @@ impl App {
                     // A quick press switches at once, without showing anything.
                     self.after(Tick::Switcher, 90);
                 }
-                self.choose(if back { -1 } else { 1 });
+                let activa = self.st.wins.iter().any(|v| v.hwnd == self.st.active && !v.minimized);
+                self.choose(paso_selector(primera, activa, back));
             }
             Key::Native(k, shift) => self.native(VIRTUAL_KEY(k), shift),
             Key::SwitchKey(k) => self.switch_key(VIRTUAL_KEY(k)),
@@ -1125,7 +1128,7 @@ impl App {
     }
     fn preparar_selector(&mut self) {
         self.windows();
-        self.switch_all = self.st.wins.iter().map(|w| w.hwnd).collect();
+        self.switch_all.clone_from(&self.orden_selector);
         self.st.switch = self.switch_all.clone();
         self.st.selected = 0;
         self.st.drafts.remove(&Field::Filter);
@@ -1133,7 +1136,7 @@ impl App {
 
     pub fn actualizar_tareas(&mut self) {
         let elegida = self.st.switch.get(self.st.selected).copied();
-        self.switch_all = self.st.wins.iter().map(|w| w.hwnd).collect();
+        self.switch_all.clone_from(&self.orden_selector);
         self.filter_switcher();
         self.st.selected = self.st.switch.iter().position(|h| Some(*h) == elegida).unwrap_or(0);
     }
@@ -1334,6 +1337,16 @@ impl App {
     }
 }
 
+fn paso_selector(primera: bool, activa: bool, atras: bool) -> isize {
+    if atras {
+        -1
+    } else if primera && !activa {
+        0
+    } else {
+        1
+    }
+}
+
 fn first_tray<'a>(mut spots: impl Iterator<Item = (Place, &'a Act)>) -> Option<Place> {
     spots.find_map(|(p, a)| matches!(a, Act::Tray(_)).then_some(p))
 }
@@ -1359,6 +1372,14 @@ fn answer(open: Option<(&What, isize)>, key: &What, here: isize, any: bool) -> A
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn desde_el_escritorio_alt_tab_elige_la_primera_ventana() {
+        assert_eq!(paso_selector(true, false, false), 0);
+        assert_eq!(paso_selector(false, false, false), 1);
+        assert_eq!(paso_selector(true, true, false), 1);
+        assert_eq!(paso_selector(true, false, true), -1);
+    }
 
     #[test]
     fn win_b_skips_controls_and_hidden_icons() {

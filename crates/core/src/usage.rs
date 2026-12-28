@@ -206,21 +206,28 @@ pub fn codex(jsonl: &str, seen: i64) -> Option<Plan> {
             return None;
         }
         let limits = v.pointer("/payload/rate_limits").or_else(|| v.get("rate_limits"))?;
-        // Extra limits (for example, a single model) can follow the plan in the same session.
-        if limits.get("limit_id").and_then(Value::as_str).is_some_and(|id| !id.is_empty() && id != "codex") {
-            return None;
-        }
-        // Later writes to the session do not make this reading newer.
-        let seen = v.get("timestamp").and_then(moment).unwrap_or(seen);
-        let mut windows = vec![];
-        for k in ["primary", "secondary"] {
-            let Some(w) = limits.get(k).filter(|w| w.is_object()) else { continue };
-            let long = num(w, &["window_minutes"]).map(|m| length(Some(m))).unwrap_or(if k == "primary" { 5 * 3600 } else { 7 * DAY });
-            let resets_at = num(w, &["resets_at", "resetsAt", "reset_at"]).map(secs).or_else(|| num(w, &["resets_in_seconds"]).map(|t| seen + secs(t))).unwrap_or(0);
-            windows.push(Window { label: String::new(), used: num(w, &["used_percent", "usedPercent"])? as f32, resets_at, length: long });
-        }
-        (!windows.is_empty()).then(|| Plan { id: "codex".into(), name: "Codex".into(), maker: "Codex".into(), windows, seen, spare: 0 })
+        limites_codex(limits, v.get("timestamp").and_then(moment).unwrap_or(seen))
     })
+}
+
+/// La consulta directa puede incluir límites adicionales de modelos específicos.
+pub fn respuesta_codex(resultado: &Value, ahora: i64) -> Option<Plan> {
+    let cuota = resultado.pointer("/rateLimitsByLimitId/codex").or_else(|| resultado.get("rateLimits"))?;
+    limites_codex(cuota, ahora)
+}
+
+fn limites_codex(limits: &Value, seen: i64) -> Option<Plan> {
+    if limits.get("limit_id").or_else(|| limits.get("limitId")).and_then(Value::as_str).is_some_and(|id| !id.is_empty() && id != "codex") {
+        return None;
+    }
+    let mut windows = vec![];
+    for k in ["primary", "secondary"] {
+        let Some(w) = limits.get(k).filter(|w| w.is_object()) else { continue };
+        let long = num(w, &["window_minutes", "windowDurationMins"]).map(|m| length(Some(m))).unwrap_or(if k == "primary" { 5 * 3600 } else { 7 * DAY });
+        let resets_at = num(w, &["resets_at", "resetsAt", "reset_at"]).map(secs).or_else(|| num(w, &["resets_in_seconds"]).map(|t| seen + secs(t))).unwrap_or(0);
+        windows.push(Window { label: String::new(), used: num(w, &["used_percent", "usedPercent"])? as f32, resets_at, length: long });
+    }
+    (!windows.is_empty()).then(|| Plan { id: "codex".into(), name: "Codex".into(), maker: "Codex".into(), windows, seen, spare: 0 })
 }
 
 /// One of the files in which T3 Code keeps what it knows about a provider.
@@ -339,6 +346,21 @@ mod tests {
         let f = "{\"payload\":{\"type\":\"token_count\",\"rate_limits\":{\"primary\":{\"used_percent\":10.0,\"window_minutes\":300,\"resets_at\":50}}}}\n{\"x\":1}\n{\"payload\":{\"rate_limits\":{\"primary\":{\"used_percent\":46.0,\"window_minutes\":300,\"resets_at\":99},\"secondary\":{\"used_percent\":61.0,\"window_minutes\":10080,\"resets_in_seconds\":10}}}}\nbroken rate_limits";
         assert_eq!(codex(f, 100).unwrap().windows, [win(46.0, 99, 18000), win(61.0, 110, 7 * DAY)]);
     }
+    #[test]
+    fn consulta_codex_sin_chats_activos() {
+        let mut respuesta = serde_json::json!({
+            "rateLimits": {"limitId":"otro", "primary":{"usedPercent":99}},
+            "rateLimitsByLimitId":{"codex":{"primary":{"usedPercent":7, "windowDurationMins":10080, "resetsAt":800}, "secondary":null}}
+        });
+        let plan = respuesta_codex(&respuesta, 300).unwrap();
+        assert_eq!(plan.seen, 300);
+        assert_eq!(plan.windows, [win(7.0, 800, 7 * DAY)]);
+        respuesta["rateLimitsByLimitId"] = Value::Null;
+        assert_eq!(respuesta_codex(&respuesta, 300), None);
+        respuesta["rateLimits"] = serde_json::json!({"primary":{"usedPercent":12}, "secondary":{"usedPercent":8}});
+        assert_eq!(respuesta_codex(&respuesta, 301).unwrap().windows, [win(12.0, 0, 18000), win(8.0, 0, 7 * DAY)]);
+    }
+
     #[test]
     fn switching_accounts_waits_for_a_new_reading() {
         let line = r#"{"timestamp":90,"payload":{"type":"token_count","rate_limits":{"primary":{"used_percent":99,"resets_at":700}}}}"#;
