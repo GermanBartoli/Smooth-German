@@ -339,6 +339,7 @@ fn rows(l: &mut List, p: Page) {
             l.toggle("Usar Start11 o el Inicio de Windows", "Tecla Windows, Ctrl+Esc y botón Inicio de la barra", cfg.general.inicio_externo, |c| c.general.inicio_externo ^= true);
             l.toggle(tr("Windows key"), "Win+1–9, Win+A, Win+N, Win+B, Win+S", cfg.general.win_key, |c| c.general.win_key ^= true);
             l.toggle("Alt+Tab", tr("Live window switcher; type to filter, Del closes"), cfg.general.alt_tab, |c| c.general.alt_tab ^= true);
+            l.toggle("Win+Tab", "Ver las ventanas y cambiar de escritorio con Smooth", cfg.general.win_tab, |c| c.general.win_tab ^= true);
             l.toggle(tr("Volume keys"), tr("The pill shows the volume instead of the Windows bubble"), cfg.general.media_keys, |c| c.general.media_keys ^= true);
             l.toggle(
                 "Win+V",
@@ -358,6 +359,7 @@ fn rows(l: &mut List, p: Page) {
                 ("Win + V", tr("What you copied")),
                 ("Win + Ctrl + V", tr("Sound")),
                 ("Alt + Tab", tr("Switch windows")),
+                ("Win + Tab", "Vista de tareas y escritorios"),
                 ("Ctrl + ↵", tr("Open a result as administrator")),
                 ("Esc", tr("Close")),
             ] {

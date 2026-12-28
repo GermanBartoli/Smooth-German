@@ -118,9 +118,9 @@ jobs:
           grep -Fxq "version = \"$v\"" Cargo.toml
           grep -Fq 'pub const REPO: &str = "GermanBartoli/Smooth-German"' crates/core/src/release.rs
           grep -Fq 'inicio_externo: true' crates/core/src/config.rs
-          echo "Smooth-German $v corrige la primera pulsación de la tecla Windows después de desbloquear la PC." > notes.md
+          echo "Smooth-German $v incorpora la vista de tareas con Win+Tab. Muestra miniaturas de las ventanas y una fila para cambiar o crear escritorios." > notes.md
           echo >> notes.md
-          echo "Si usás el Inicio de Smooth, vuelve a abrirse desde la primera pulsación después de bloquear con Win+L. Se conserva la opción de usar el menú de Windows o Start11." >> notes.md
+          echo "La vista queda abierta al soltar las teclas. Podés buscar una ventana, elegir con el mouse o usar Tab, flechas y Enter. El atajo se puede desactivar por separado en Configuración → Atajos." >> notes.md
           if [[ -n "$ORIGINAL" ]]; then
             echo "[Cambios de Smooth $ORIGINAL](https://github.com/fursonek/smooth/releases/tag/$ORIGINAL)" >> notes.md
           fi

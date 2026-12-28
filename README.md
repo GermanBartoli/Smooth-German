@@ -13,6 +13,8 @@ Versión independiente de [Smooth](https://github.com/fursonek/smooth) para Wind
 - La campana se ilumina suavemente cuando hay avisos nuevos. Al hacer clic o pulsar **Win+N**, el panel se abre sobre la campana. Ver **Notificaciones** apaga el indicador y conserva la lista. El modo **No molestar** sigue activo si lo elegiste.
 - Para usar el Inicio de Smooth, desactivá **Usar Start11 o el Inicio de Windows** en **Configuración → Atajos**. Si existe `%LOCALAPPDATA%\Smooth-German\inicio.json`, la primera página usa la distribución local. La segunda conserva las aplicaciones y los anclajes de Smooth. Escribí para buscar y usá **Esc** para volver de una carpeta.
 - En **Alt+Tab**, avanzá con **Tab** o retrocedé con **Mayús+Tab**. Al soltar **Alt** se abre la ventana resaltada. Para elegir otra con el mouse, hacé clic en su miniatura.
+- **Win+Tab** abre la vista de tareas de Smooth y la deja abierta al soltar las teclas. Elegí una ventana del escritorio actual, escribí para buscarla o elegí un escritorio de la fila inferior. **Nuevo escritorio** crea uno en Windows. Con **Tab** pasás entre las ventanas y los escritorios, las flechas cambian la selección y **Enter** la confirma. **Esc** o **Win+Tab** cierran la vista.
+- En **Configuración → Atajos**, desactivá **Win+Tab** para volver a la vista de Windows y administrar los escritorios con sus controles originales. **Alt+Tab** tiene su propia opción.
 - Para salir y recuperar la barra usá `smooth.exe --quit`. Si hace falta, usá `smooth.exe --restore`.
 - Configuración propia en `%LOCALAPPDATA%\Smooth-German`. El actualizador solo acepta ejecutables del fork y pide que confirmes la instalación.
 
@@ -210,7 +212,7 @@ may be left out. For several accounts, give a list of these, or `{"accounts": [.
 
 ## Known limits
 
-- Virtual desktops and Win+Tab stay with Windows.
+- Smooth-German permite cambiar y crear escritorios con **Win+Tab**. Para renombrarlos o mover ventanas entre ellos, usá la vista original de Windows.
 - Night light and casting have no public interface, so those tiles open the page Windows has for them.
 - While a program that runs as administrator is in front, Windows keeps its keys from normal programs, so the Windows key and
   Alt+Tab behave as usual there.

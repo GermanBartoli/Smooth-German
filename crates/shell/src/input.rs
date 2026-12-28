@@ -790,6 +790,10 @@ impl App {
             return;
         }
         let menu = self.shown.menu.is_some();
+        if !menu && self.st.tareas.is_some() {
+            self.key_used = true;
+            return self.tecla_tareas(k);
+        }
         let searching = self.panel() == Some(&What::Start) && !self.st.draft(Field::Search).trim().is_empty();
         match k {
             VK_ESCAPE if menu => return self.close_menu(),
@@ -1063,13 +1067,21 @@ impl App {
                 self.st.sound.muted ^= true;
                 self.volume_shown();
             }
+            Key::Tareas => {
+                if self.st.tareas.is_some() {
+                    return self.end_switch(true);
+                }
+                self.clear_switch();
+                self.preparar_selector();
+                self.st.tareas = Some(VistaTareas { escritorios: smooth_platform::escritorios::listar(), foco: None });
+                self.open(What::Switcher, Some(self.here()), None);
+            }
             Key::Switch(back) => {
-                if self.st.switch.is_empty() {
-                    self.windows();
-                    self.switch_all = self.st.wins.iter().map(|w| w.hwnd).collect();
-                    self.st.switch = self.switch_all.clone();
-                    self.st.selected = 0;
-                    self.st.drafts.remove(&Field::Filter);
+                if self.st.tareas.take().is_some() {
+                    self.preparar_selector();
+                    self.dirty |= topic::VIEW;
+                } else if self.st.switch.is_empty() {
+                    self.preparar_selector();
                     // A quick press switches at once, without showing anything.
                     self.after(Tick::Switcher, 90);
                 }
@@ -1110,6 +1122,42 @@ impl App {
             util::run(program, "", false);
         });
     }
+    fn preparar_selector(&mut self) {
+        self.windows();
+        self.switch_all = self.st.wins.iter().map(|w| w.hwnd).collect();
+        self.st.switch = self.switch_all.clone();
+        self.st.selected = 0;
+        self.st.drafts.remove(&Field::Filter);
+    }
+
+    pub fn actualizar_tareas(&mut self) {
+        let elegida = self.st.switch.get(self.st.selected).copied();
+        self.switch_all = self.st.wins.iter().map(|w| w.hwnd).collect();
+        self.filter_switcher();
+        self.st.selected = self.st.switch.iter().position(|h| Some(*h) == elegida).unwrap_or(0);
+    }
+
+    fn tecla_tareas(&mut self, k: VIRTUAL_KEY) {
+        let Some(tareas) = &mut self.st.tareas else { return };
+        match (k, tareas.foco) {
+            (VK_SHIFT | VK_CONTROL | VK_MENU | VK_LWIN | VK_RWIN, _) => return,
+            (VK_TAB, None) => tareas.foco = Some(tareas.actual()),
+            (VK_TAB | VK_UP, Some(_)) => tareas.foco = None,
+            (VK_LEFT, Some(i)) => tareas.foco = Some(i.saturating_sub(1)),
+            (VK_RIGHT, Some(i)) => tareas.foco = Some((i + 1).min(tareas.escritorios.len())),
+            (VK_RETURN | VK_SPACE, Some(i)) => {
+                let accion = tareas.accion(i);
+                return self.act(accion, self.keyboard());
+            }
+            (VK_DOWN | VK_DELETE, Some(_)) => return,
+            _ => {
+                tareas.foco = None;
+                return self.switch_key(k);
+            }
+        }
+        self.dirty |= topic::VIEW;
+    }
+
     fn choose(&mut self, by: isize) {
         let n = self.st.switch.len();
         if n > 0 {
@@ -1132,6 +1180,7 @@ impl App {
     pub fn clear_switch(&mut self) {
         self.cancel(Tick::Switcher);
         keys::SWITCHING.store(false, Relaxed);
+        self.st.tareas = None;
         self.st.switch.clear();
         self.switch_all.clear();
     }
@@ -1176,7 +1225,7 @@ impl App {
         let Some((n, slot)) = self.front() else { return };
         let Some(s) = self.screens[n].surface(slot) else { return };
         let Some(here) = s.page.out.spots.get(self.st.selected).map(|s| s.r) else { return };
-        let best = s.page.out.spots.iter().enumerate().filter(|(_, s)| (s.r.y - here.y) * dy > 1.0).min_by(|a, b| {
+        let best = s.page.out.spots.iter().take(self.st.switch.len()).enumerate().filter(|(_, s)| (s.r.y - here.y) * dy > 1.0).min_by(|a, b| {
             let d = |r: &Rect| (r.y - here.y).abs() * 10.0 + (r.cx() - here.cx()).abs();
             d(&a.1.r).total_cmp(&d(&b.1.r))
         });

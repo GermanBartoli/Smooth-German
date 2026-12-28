@@ -156,6 +156,7 @@ pub struct General {
     /// Delega Inicio al menú del sistema, incluido Start11 si está activo.
     pub inicio_externo: bool,
     pub alt_tab: bool,
+    pub win_tab: bool,
     pub media_keys: bool,
     /// Win+V opens our list of copied things.
     pub clips_key: bool,
@@ -314,6 +315,7 @@ impl Default for General {
             win_key: true,
             inicio_externo: true,
             alt_tab: true,
+            win_tab: true,
             media_keys: true,
             clips_key: true,
             clock: Clock::Auto,
@@ -504,6 +506,14 @@ mod tests {
         assert!(!c.bar.order.contains(&Island::ShowDesktop));
         c.bar.order.push(Island::ShowDesktop);
         assert_eq!(Config::parse(&toml::to_string_pretty(&c).unwrap()), c);
+    }
+
+    #[test]
+    fn win_tab_se_configura_por_separado() {
+        let anterior = Config::parse("[general]\ninicio_externo = false\nalt_tab = false");
+        assert!(anterior.general.win_tab && !anterior.general.alt_tab && !anterior.general.inicio_externo);
+        let manual = Config::parse("[general]\nwin_tab = false");
+        assert!(!manual.general.win_tab && manual.general.alt_tab);
     }
 
     #[test]

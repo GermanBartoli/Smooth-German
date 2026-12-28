@@ -60,9 +60,9 @@ pub fn draw(ui: &mut Ui, step: u8) {
             type Row<'a> = (&'a str, &'a str, bool, Act);
             let rows: [Row; 3] = [
                 (tr("Replace the taskbar"), tr("The Windows taskbar hides while this runs"), g.replace_taskbar, Act::Set(Rc::new(|c| c.general.replace_taskbar ^= true))),
-                ("Atajos de Windows y Alt+Tab", "Buscar, abrir ajustes rápidos y cambiar de ventana", g.win_key && g.alt_tab, {
-                    let on = !(g.win_key && g.alt_tab);
-                    Act::Set(Rc::new(move |c| (c.general.win_key, c.general.alt_tab) = (on, on)))
+                ("Atajos de Windows, Alt+Tab y Win+Tab", "Buscar y cambiar de ventana o escritorio", g.win_key && g.alt_tab && g.win_tab, {
+                    let on = !(g.win_key && g.alt_tab && g.win_tab);
+                    Act::Set(Rc::new(move |c| (c.general.win_key, c.general.alt_tab, c.general.win_tab) = (on, on, on)))
                 }),
                 (tr("Start with Windows"), tr("Be there right after signing in"), st.autostart, Act::Autostart(!st.autostart)),
             ];

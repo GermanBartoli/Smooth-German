@@ -175,6 +175,17 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             What::Home
         }
         "switcher" => What::Switcher,
+        "tareas" | "tareas-local" | "tareas-vacias" => {
+            let escritorios = if name == "tareas-local" {
+                os::escritorios::listar()
+            } else {
+                ["Personal", "Trabajo", "Escritorio 3"].into_iter().enumerate().map(|(i, nombre)| os::escritorios::Escritorio { id: [i as u8; 16], nombre: nombre.into(), activo: i == 1 }).collect()
+            };
+            st.tareas = Some(VistaTareas { escritorios, foco: None });
+            st.switch.truncate(if name == "tareas-vacias" { 0 } else { 6 });
+            st.selected = 0;
+            What::Switcher
+        }
         "windows" => What::Windows("Notes".into()),
         "media-preview" | "media-paused" => {
             let id = "MSEdge";

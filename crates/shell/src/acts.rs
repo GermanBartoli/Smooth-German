@@ -143,6 +143,21 @@ impl App {
                 wins::activate(h);
             }
             Act::ShowDesktop => self.show_desktop(),
+            Act::EnfocarEscritorio(i) => {
+                if let Some(tareas) = &mut self.st.tareas {
+                    tareas.foco = Some(i);
+                    self.dirty |= topic::VIEW;
+                }
+            }
+            Act::Escritorio(destino) => {
+                self.close(false);
+                let enlace = self.link.clone();
+                util::thread("escritorios", move || {
+                    if !smooth_platform::escritorios::activar(destino) {
+                        enlace.send(jobs::Msg::ErrorEscritorio);
+                    }
+                });
+            }
             Act::CloseWindow(h) => {
                 wins::close(h);
                 self.st.wins.retain(|x| x.hwnd != h);

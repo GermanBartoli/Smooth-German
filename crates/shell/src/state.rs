@@ -158,6 +158,26 @@ pub enum VistaInicio {
     Carpeta(usize),
 }
 
+/// Con Win+Tab la vista queda abierta y Tab pasa de las ventanas a los escritorios.
+pub struct VistaTareas {
+    pub escritorios: Vec<os::escritorios::Escritorio>,
+    pub foco: Option<usize>,
+}
+
+impl VistaTareas {
+    pub fn actual(&self) -> usize {
+        self.escritorios.iter().position(|e| e.activo).unwrap_or(0)
+    }
+
+    pub fn accion(&self, indice: usize) -> Act {
+        match self.escritorios.get(indice) {
+            Some(e) if e.activo => Act::Close,
+            Some(e) => Act::Escritorio(Some(e.id)),
+            None => Act::Escritorio(None),
+        }
+    }
+}
+
 /// What happens when something is clicked.
 #[derive(Clone)]
 pub enum Act {
@@ -185,6 +205,8 @@ pub enum Act {
     EndProcess(u32),
     Window(isize),
     ShowDesktop,
+    Escritorio(Option<os::escritorios::Id>),
+    EnfocarEscritorio(usize),
     CloseWindow(isize),
     Media(os::media::Cmd),
     Timer(i64),
@@ -446,6 +468,7 @@ pub struct State {
     pub screen_day: i64,
     pub wifi_ask: Option<String>,
     pub switch: Vec<isize>,
+    pub tareas: Option<VistaTareas>,
     pub monitor: isize,
     /// The main one of the screens with a bar.
     pub main: isize,
@@ -530,6 +553,7 @@ impl State {
             screen_day: 0,
             wifi_ask: None,
             switch: vec![],
+            tareas: None,
             monitor: 0,
             main: 0,
             claude_ready: false,

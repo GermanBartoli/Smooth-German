@@ -26,6 +26,8 @@ pub enum Key {
     Sound,
     /// Alt+Tab pressed; true goes backwards.
     Switch(bool),
+    /// Win+Tab deja la vista de tareas abierta hasta elegir una ventana o un escritorio.
+    Tareas,
     /// Alt released: go to the chosen window.
     SwitchDone,
     /// A key pressed while the switcher is open.
@@ -42,6 +44,7 @@ pub static WIN_ONLY: AtomicBool = AtomicBool::new(false);
 pub static INICIO_EXTERNO: AtomicBool = AtomicBool::new(true);
 pub static WIN: AtomicBool = AtomicBool::new(false);
 pub static ALT_TAB: AtomicBool = AtomicBool::new(false);
+pub static WIN_TAB: AtomicBool = AtomicBool::new(false);
 pub static VOLUME: AtomicBool = AtomicBool::new(false);
 pub static CLIPS: AtomicBool = AtomicBool::new(false);
 pub static NOTES: AtomicBool = AtomicBool::new(false);
@@ -121,6 +124,7 @@ struct On {
     win_only: bool,
     win: bool,
     alt_tab: bool,
+    win_tab: bool,
     volume: bool,
     clips: bool,
     notes: bool,
@@ -288,6 +292,7 @@ impl Machine {
             }
             if !self.alt && !ctrl {
                 let k = match vk {
+                    _ if v == VK_TAB && on.win_tab && !self.shift => Some(Key::Tareas),
                     0x56 if on.clips && !self.shift => Some(Key::Clips),
                     _ if !on.win => None,
                     0x31..=0x39 => Some(Key::App(vk as usize - 0x31, self.shift)),
@@ -352,6 +357,18 @@ pub fn abrir_inicio() -> bool {
     unsafe { SendInput(&teclas, size_of::<INPUT>() as i32) == teclas.len() as u32 }
 }
 
+/// Cambia de escritorio con los atajos de Windows, sin volver a capturarlos en Smooth.
+pub(crate) fn atajo_escritorio(tecla: VIRTUAL_KEY) -> bool {
+    for _ in 0..50 {
+        if !busy() && unsafe { GetAsyncKeyState(VK_TAB.0 as i32) } >= 0 {
+            let teclas = [press(VK_LWIN, false), press(VK_CONTROL, false), press(tecla, false), press(tecla, true), press(VK_CONTROL, true), press(VK_LWIN, true)];
+            return unsafe { SendInput(&teclas, size_of::<INPUT>() as i32) == teclas.len() as u32 };
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    false
+}
+
 /// Press Ctrl+V for the user.
 pub fn paste() {
     unsafe {
@@ -376,6 +393,7 @@ unsafe extern "system" fn hook(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
                     win_only: WIN_ONLY.load(Relaxed),
                     win: WIN.load(Relaxed),
                     alt_tab: ALT_TAB.load(Relaxed),
+                    win_tab: WIN_TAB.load(Relaxed),
                     volume: VOLUME.load(Relaxed),
                     clips: CLIPS.load(Relaxed),
                     notes: NOTES.load(Relaxed),
@@ -464,7 +482,7 @@ pub fn stop() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    const ALL: On = On { inicio_externo: false, win_only: false, win: true, alt_tab: true, volume: true, clips: true, notes: true, switching: false, deaf: false };
+    const ALL: On = On { inicio_externo: false, win_only: false, win: true, alt_tab: true, win_tab: true, volume: true, clips: true, notes: true, switching: false, deaf: false };
     fn run(m: &mut Machine, on: &On, keys: &[(u16, bool)]) -> Vec<Verdict> {
         keys.iter().map(|k| m.step(k.0, k.1, on, 0, false)).collect()
     }
@@ -487,7 +505,7 @@ mod tests {
     }
     #[test]
     fn game_mode_keeps_win_combinations_native() {
-        let on = On { inicio_externo: false, win_only: true, win: false, alt_tab: false, volume: false, clips: false, notes: false, switching: false, deaf: false };
+        let on = On { inicio_externo: false, win_only: true, win: false, alt_tab: false, win_tab: false, volume: false, clips: false, notes: false, switching: false, deaf: false };
         for win in [LWIN, VK_RWIN.0] {
             let press = [(win, true), (win, false)];
             assert_eq!(run(&mut Machine::default(), &on, &press)[1], Verdict { swallow: false, mask: true, key: Some(Key::Win) });
@@ -536,7 +554,7 @@ mod tests {
     #[test]
     fn game_switcher_works_with_or_without_start() {
         for win_only in [false, true] {
-            let on = On { inicio_externo: false, win_only, win: false, alt_tab: true, volume: false, clips: false, notes: false, switching: false, deaf: false };
+            let on = On { inicio_externo: false, win_only, win: false, alt_tab: true, win_tab: false, volume: false, clips: false, notes: false, switching: false, deaf: false };
             let mut m = Machine::default();
             let start = run(&mut m, &on, &[(ALT, true), (TAB, true)]);
             assert_eq!(start[1], Verdict { swallow: true, mask: false, key: Some(Key::Switch(false)) });
@@ -630,6 +648,30 @@ mod tests {
         // Win+3, and Win is let go first: what repeats now is typed.
         let v = run(&mut m, &ALL, &[(LWIN, true), (0x33, true), (LWIN, false), (0x33, true), (0x33, false)]);
         assert!(v[1].swallow && !v[3].swallow && !v[4].swallow);
+    }
+    #[test]
+    fn win_tab_abre_una_vez_y_no_elige_al_soltar() {
+        for win in [LWIN, VK_RWIN.0] {
+            for on in [ALL, On { alt_tab: false, win: false, ..ALL }, On { inicio_externo: true, ..ALL }, On { deaf: true, ..ALL }] {
+                for final_ in [[TAB, win], [win, TAB]] {
+                    let v = run(&mut Machine::default(), &on, &[(win, true), (TAB, true), (TAB, true), (final_[0], false), (final_[1], false)]);
+                    assert_eq!(v[1], Verdict { swallow: true, mask: true, key: Some(Key::Tareas) });
+                    assert!(v[2].swallow && v[if final_[0] == TAB { 3 } else { 4 }].swallow);
+                    assert!(v[2..].iter().all(|v| v.key.is_none()));
+                }
+            }
+        }
+    }
+    #[test]
+    fn win_tab_respeta_windows_y_los_modificadores() {
+        let secuencia = [(LWIN, true), (TAB, true), (TAB, false), (LWIN, false)];
+        let nativo = On { win_tab: false, ..ALL };
+        assert!(run(&mut Machine::default(), &nativo, &secuencia).iter().all(|v| *v == Verdict::default()));
+        for tecla in [VK_LSHIFT.0, VK_LCONTROL.0, ALT] {
+            let mut m = Machine::default();
+            run(&mut m, &ALL, &[(tecla, true)]);
+            assert!(run(&mut m, &ALL, &secuencia).iter().all(|v| *v == Verdict::default()));
+        }
     }
     #[test]
     fn primera_pulsacion_de_windows_despues_de_bloquear() {
@@ -795,7 +837,7 @@ mod tests {
     }
     #[test]
     fn everything_off_changes_nothing() {
-        let off = On { win: false, alt_tab: false, volume: false, clips: false, notes: false, ..ALL };
+        let off = On { win: false, alt_tab: false, win_tab: false, volume: false, clips: false, notes: false, ..ALL };
         let v = run(&mut Machine::default(), &off, &[(LWIN, true), (0x31, true), (0x56, true), (LWIN, false), (ALT, true), (TAB, true), (ALT, false), (VK_VOLUME_UP.0, true)]);
         assert!(v.iter().all(|v| *v == Verdict::default()));
     }
