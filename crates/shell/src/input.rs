@@ -792,7 +792,7 @@ impl App {
         let menu = self.shown.menu.is_some();
         if !menu && self.st.tareas.is_some() {
             self.key_used = true;
-            return self.tecla_tareas(k);
+            return self.tecla_tareas(k, shift);
         }
         let searching = self.panel() == Some(&What::Start) && !self.st.draft(Field::Search).trim().is_empty();
         match k {
@@ -1076,6 +1076,7 @@ impl App {
                 self.st.tareas = Some(VistaTareas { escritorios: smooth_platform::escritorios::listar(), foco: None });
                 self.open(What::Switcher, Some(self.here()), None);
             }
+            Key::RecorrerTareas(atras) => self.tecla_tareas(VK_TAB, atras),
             Key::Switch(back) => {
                 if self.st.tareas.take().is_some() {
                     self.preparar_selector();
@@ -1137,12 +1138,19 @@ impl App {
         self.st.selected = self.st.switch.iter().position(|h| Some(*h) == elegida).unwrap_or(0);
     }
 
-    fn tecla_tareas(&mut self, k: VIRTUAL_KEY) {
+    fn tecla_tareas(&mut self, k: VIRTUAL_KEY, atras: bool) {
         let Some(tareas) = &mut self.st.tareas else { return };
         match (k, tareas.foco) {
             (VK_SHIFT | VK_CONTROL | VK_MENU | VK_LWIN | VK_RWIN, _) => return,
-            (VK_TAB, None) => tareas.foco = Some(tareas.actual()),
-            (VK_TAB | VK_UP, Some(_)) => tareas.foco = None,
+            (VK_TAB, _) => {
+                if !self.st.switch.is_empty() {
+                    tareas.foco = None;
+                    self.choose(if atras { -1 } else { 1 });
+                }
+                return;
+            }
+            (VK_F6, None) => tareas.foco = Some(tareas.actual()),
+            (VK_F6 | VK_UP, Some(_)) => tareas.foco = None,
             (VK_LEFT, Some(i)) => tareas.foco = Some(i.saturating_sub(1)),
             (VK_RIGHT, Some(i)) => tareas.foco = Some((i + 1).min(tareas.escritorios.len())),
             (VK_RETURN | VK_SPACE, Some(i)) => {

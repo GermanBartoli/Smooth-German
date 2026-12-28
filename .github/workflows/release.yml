@@ -118,9 +118,9 @@ jobs:
           grep -Fxq "version = \"$v\"" Cargo.toml
           grep -Fq 'pub const REPO: &str = "GermanBartoli/Smooth-German"' crates/core/src/release.rs
           grep -Fq 'inicio_externo: true' crates/core/src/config.rs
-          echo "Smooth-German $v incorpora la vista de tareas con Win+Tab. Muestra miniaturas de las ventanas y una fila para cambiar o crear escritorios." > notes.md
+          echo "En Smooth-German $v, abrí Win+Tab y recorré las ventanas con Tab o volvé con Mayús+Tab. La vista queda abierta al soltar Windows." > notes.md
           echo >> notes.md
-          echo "La vista queda abierta al soltar las teclas. Podés buscar una ventana, elegir con el mouse o usar Tab, flechas y Enter. El atajo se puede desactivar por separado en Configuración → Atajos." >> notes.md
+          echo "F6 alterna entre las ventanas y los escritorios. Usá las flechas para moverte, Enter para confirmar y Esc para salir." >> notes.md
           if [[ -n "$ORIGINAL" ]]; then
             echo "[Cambios de Smooth $ORIGINAL](https://github.com/fursonek/smooth/releases/tag/$ORIGINAL)" >> notes.md
           fi

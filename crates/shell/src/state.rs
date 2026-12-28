@@ -158,7 +158,7 @@ pub enum VistaInicio {
     Carpeta(usize),
 }
 
-/// Con Win+Tab la vista queda abierta y Tab pasa de las ventanas a los escritorios.
+/// Tab recorre las ventanas y F6 alterna entre las ventanas y los escritorios.
 pub struct VistaTareas {
     pub escritorios: Vec<os::escritorios::Escritorio>,
     pub foco: Option<usize>,

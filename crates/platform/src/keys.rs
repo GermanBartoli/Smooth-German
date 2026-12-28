@@ -28,6 +28,8 @@ pub enum Key {
     Switch(bool),
     /// Win+Tab deja la vista de tareas abierta hasta elegir una ventana o un escritorio.
     Tareas,
+    /// Otra pulsación de Tab sin soltar Windows. Con Mayús se retrocede.
+    RecorrerTareas(bool),
     /// Alt released: go to the chosen window.
     SwitchDone,
     /// A key pressed while the switcher is open.
@@ -82,6 +84,7 @@ struct Machine {
     used: bool,
     /// Something was pressed and we kept it, so Windows thinks Win was pressed alone.
     kept: bool,
+    tareas_con_win: bool,
     /// Ctrl, Alt or Shift was held too, as at the beginning of a shortcut. Then letting go of Win does not mean Start.
     with: bool,
     alt: bool,
@@ -102,6 +105,7 @@ impl Default for Machine {
             win_at: 0,
             used: false,
             kept: false,
+            tareas_con_win: false,
             with: false,
             alt: false,
             shift: false,
@@ -218,6 +222,7 @@ impl Machine {
                     if !was && !self.win {
                         let with = self.alt || self.shift || self.down[VK_LCONTROL.0 as usize] || self.down[VK_RCONTROL.0 as usize];
                         (self.win, self.win_async, self.used, self.with, self.kept, self.win_at) = (true, false, false, with, false, now);
+                        self.tareas_con_win = false;
                         self.hidden = !on.inicio_externo && on.deaf && (on.win || on.win_only);
                     }
                     if self.hidden {
@@ -292,6 +297,7 @@ impl Machine {
             }
             if !self.alt && !ctrl {
                 let k = match vk {
+                    _ if v == VK_TAB && on.win_tab && self.tareas_con_win => Some(Key::RecorrerTareas(self.shift)),
                     _ if v == VK_TAB && on.win_tab && !self.shift => Some(Key::Tareas),
                     0x56 if on.clips && !self.shift => Some(Key::Clips),
                     _ if !on.win => None,
@@ -305,6 +311,9 @@ impl Machine {
                 };
                 if let Some(k) = k {
                     self.kept = true;
+                    if down && !was {
+                        self.tareas_con_win = matches!(k, Key::Tareas | Key::RecorrerTareas(_));
+                    }
                     // At once: under load the release of Win may get to Windows without us.
                     return Verdict { swallow: true, mask: down && !was, key: (down && !was).then_some(k) };
                 }
@@ -660,6 +669,20 @@ mod tests {
                     assert!(v[2..].iter().all(|v| v.key.is_none()));
                 }
             }
+        }
+    }
+    #[test]
+    fn tab_repetido_con_win_avanza_y_mayus_retrocede() {
+        for win in [LWIN, VK_RWIN.0] {
+            let mut m = Machine::default();
+            let abrir = run(&mut m, &ALL, &[(win, true), (TAB, true), (TAB, false)]);
+            assert_eq!(abrir[1].key, Some(Key::Tareas));
+            let avanzar = run(&mut m, &ALL, &[(TAB, true), (TAB, false), (TAB, true), (TAB, false)]);
+            assert_eq!(avanzar.iter().filter_map(|v| v.key).collect::<Vec<_>>(), [Key::RecorrerTareas(false); 2]);
+            let volver = run(&mut m, &ALL, &[(VK_LSHIFT.0, true), (TAB, true), (TAB, false), (VK_LSHIFT.0, false), (win, false)]);
+            assert_eq!(volver[1].key, Some(Key::RecorrerTareas(true)));
+            assert!(volver[4].mask && volver[4].key.is_none());
+            assert_eq!(run(&mut m, &ALL, &[(win, true), (TAB, true)])[1].key, Some(Key::Tareas));
         }
     }
     #[test]
