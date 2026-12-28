@@ -357,6 +357,16 @@ fn mask_key() -> bool {
 fn press(v: VIRTUAL_KEY, up: bool) -> INPUT {
     INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: v, dwFlags: if up { KEYEVENTF_KEYUP } else { Default::default() }, dwExtraInfo: OURS, ..Default::default() } } }
 }
+/// Esc solo se envía si el mismo menú nativo sigue al frente, sin modificadores.
+pub fn cerrar_inicio_nativo() -> bool {
+    let frente = crate::wins::foreground();
+    if busy() || !crate::wins::inicio_nativo_visible() || crate::wins::foreground() != frente {
+        return false;
+    }
+    let teclas = [press(VK_ESCAPE, false), press(VK_ESCAPE, true)];
+    unsafe { SendInput(&teclas, size_of::<INPUT>() as i32) == teclas.len() as u32 }
+}
+
 /// El menú registrado en Windows recibe Ctrl+Esc igual que desde el teclado.
 pub fn abrir_inicio() -> bool {
     if busy() {

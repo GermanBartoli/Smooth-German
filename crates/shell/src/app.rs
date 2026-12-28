@@ -42,6 +42,7 @@ pub enum Tick {
     /// Something the pill shows has run out.
     Pill,
     Windows,
+    InicioPropio,
     /// Is anything covering a screen?
     Look,
     Cover,
@@ -607,13 +608,21 @@ impl App {
             Tick::Level => self.level(),
             Tick::Windows => {
                 // Las aplicaciones elevadas pueden dejar la tecla Windows fuera del alcance de Smooth.
-                if self.inicio_propio() && wins::inicio_nativo_visible() {
-                    let previa = self.orden_selector.iter().copied().find(|h| self.st.wins.iter().any(|v| v.hwnd == *h && !v.minimized));
-                    self.open(What::Start, Some(self.here()), None);
-                    self.before = previa.unwrap_or(0);
+                if self.inicio_propio() && !self.waiting(Tick::InicioPropio) && keys::cerrar_inicio_nativo() {
+                    // Esperar a que el menú de Windows devuelva el teclado a la aplicación anterior.
+                    self.after(Tick::InicioPropio, 90);
                 }
                 self.windows();
                 self.look_around();
+            }
+            Tick::InicioPropio => {
+                if self.inicio_propio() && !wins::inicio_nativo_visible() {
+                    let monitor = self.here();
+                    self.open(What::Start, Some(monitor), None);
+                    if let Some(s) = self.screen(monitor).filter(|s| wins::foreground() != s.input) {
+                        unsafe { SwitchToThisWindow(util::hwnd(s.input), true) };
+                    }
+                }
             }
             Tick::Passing => {
                 if let Some(p) = self.passing.take() {
