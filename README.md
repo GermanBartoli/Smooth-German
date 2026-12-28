@@ -23,6 +23,8 @@ Versión independiente de [Smooth](https://github.com/fursonek/smooth) para Wind
 
 ## Actualizaciones
 
+Consultá el [inventario de mejoras propias](MEJORAS.md) y las [instrucciones de integración](AGENTS.md) antes de incorporar cambios del proyecto original.
+
 [GitHub Actions](https://github.com/GermanBartoli/Smooth-German/actions/workflows/release.yml) revisa a diario las versiones estables del proyecto original. Integra cada versión en una copia aislada, ejecuta las pruebas en Windows y publica el ejecutable con su SHA-256. Los conflictos o cambios en los flujos de publicación requieren revisión manual. El actualizador de la PC consulta únicamente las versiones de Smooth-German.
 
 ## Documentación original de Smooth

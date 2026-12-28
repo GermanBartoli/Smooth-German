@@ -69,7 +69,7 @@ jobs:
                 sed -i "/^name = \"smooth-/ {n;s/^version = .*/version = \"${TAG#v}\"/;}" Cargo.lock
                 git add Cargo.toml Cargo.lock
               fi
-              git diff --cached --quiet -- .github/workflows || { echo "::error::Revisar los cambios en los flujos antes de integrar."; exit 1; }
+              git diff --cached --quiet -- .github/workflows AGENTS.md MEJORAS.md || { echo "::error::Revisar los cambios en los flujos o las reglas de integración."; exit 1; }
               {
                 echo "Integrar Smooth $ORIGINAL en Smooth-German $TAG"
                 echo
@@ -118,14 +118,25 @@ jobs:
           grep -Fxq "version = \"$v\"" Cargo.toml
           grep -Fq 'pub const REPO: &str = "GermanBartoli/Smooth-German"' crates/core/src/release.rs
           grep -Fq 'inicio_externo: true' crates/core/src/config.rs
-          echo "Smooth-German $v cierra el menú de Windows antes de abrir el Inicio de Smooth desde aplicaciones elevadas como Argus." > notes.md
-          echo >> notes.md
-          echo "El teclado queda en Smooth y Esc vuelve a la aplicación anterior. Se respeta la opción de usar el Inicio externo." >> notes.md
+          test -s AGENTS.md && grep -Fq '(MEJORAS.md)' AGENTS.md || { echo "::error::Faltan las instrucciones de integración."; exit 1; }
           if [[ -n "$ORIGINAL" ]]; then
-            echo "[Cambios de Smooth $ORIGINAL](https://github.com/fursonek/smooth/releases/tag/$ORIGINAL)" >> notes.md
+            echo "Smooth-German $v integra [los cambios de Smooth $ORIGINAL](https://github.com/fursonek/smooth/releases/tag/$ORIGINAL)." > notes.md
+          else
+            echo "Smooth-German $v incorpora el inventario de mejoras propias y las instrucciones para integrar cambios del autor." > notes.md
           fi
+          echo >> notes.md
+          echo "La publicación comprueba las pruebas del [inventario de mejoras](https://github.com/GermanBartoli/Smooth-German/blob/$COMMIT/MEJORAS.md)." >> notes.md
       - run: rustup update stable --no-self-update && rustup default stable
-      - run: cargo test --workspace --locked
+      - name: Ejecutar las pruebas y comprobar las mejoras propias
+        run: |
+          set -eo pipefail
+          cargo test --workspace --locked --color never | tr -d '\r' | tee pruebas.log
+          mapfile -t pruebas < <(sed -nE 's/^\| `([a-zA-Z0-9_:]+::[a-zA-Z0-9_]+)` \|.*/\1/p' MEJORAS.md | sort -u)
+          (( ${#pruebas[@]} >= 30 )) || { echo "::error::Inventario de pruebas incompleto en MEJORAS.md"; exit 1; }
+          for prueba in "${pruebas[@]}"; do
+            grep -Fxq "test $prueba ... ok" pruebas.log || { echo "::error::Falta la prueba aprobada $prueba"; exit 1; }
+          done
+          echo "Se comprobaron ${#pruebas[@]} pruebas de MEJORAS.md."
       - run: cargo build --release --locked -p smooth-shell
       - name: Verificar la identidad del ejecutable
         run: test "$(target/release/smooth.exe --version | tr -d '\r')" = "Smooth-German ${TAG#v}"
