@@ -439,16 +439,39 @@ pub fn reaches(h: isize, monitor: isize, (l, t, r, b): (i32, i32, i32, i32)) -> 
         q.left < r && q.right > l && q.top < b && q.bottom > t
     }
 }
+fn es_inicio(proceso: &str) -> bool {
+    proceso.eq_ignore_ascii_case("StartMenuExperienceHost")
+}
+
+fn inicio_al_frente(proceso: &str, visible: impl FnOnce() -> bool) -> bool {
+    es_inicio(proceso) || (proceso.eq_ignore_ascii_case("SearchHost") && visible())
+}
+
+/// En Windows 11 el cuadro de búsqueda puede recibir el foco en nombre de Inicio.
+pub fn inicio_nativo_visible() -> bool {
+    let frente = hwnd(foreground());
+    if class(frente) != "Windows.UI.Core.CoreWindow" {
+        return false;
+    }
+    let nombre = |h| process_path(pid(h)).map(|p| file_stem(&p)).unwrap_or_default();
+    inicio_al_frente(&nombre(frente), || {
+        let mut anterior = None;
+        while let Ok(h) = unsafe { FindWindowExW(None, anterior, w!("Windows.UI.Core.CoreWindow"), None) } {
+            if unsafe { IsWindowVisible(h) }.as_bool() && !cloaked(h) && es_inicio(&nombre(h)) {
+                return true;
+            }
+            anterior = Some(h);
+        }
+        false
+    })
+}
+
 fn is_shell_overlay(class: &str, exe: &str) -> bool {
     if matches!(class, "MultitaskingViewFrame" | "XamlExplorerHostIslandWindow" | "ForegroundStaging") {
         return true;
     }
     let name = file_stem(exe);
-    name.eq_ignore_ascii_case("StartMenuExperienceHost")
-        || name.eq_ignore_ascii_case("SearchHost")
-        || name.eq_ignore_ascii_case("SearchApp")
-        || name.eq_ignore_ascii_case("SearchUI")
-        || name.eq_ignore_ascii_case("ShellExperienceHost")
+    es_inicio(&name) || name.eq_ignore_ascii_case("SearchHost") || name.eq_ignore_ascii_case("SearchApp") || name.eq_ignore_ascii_case("SearchUI") || name.eq_ignore_ascii_case("ShellExperienceHost")
 }
 
 /// Whether `h` belongs to a native Windows shell overlay (Start menu, Search, Task View, etc.).
@@ -719,6 +742,15 @@ mod tests {
         assert!(!overlay_style(WS_EX_TOOLWINDOW));
         assert!(!overlay_style(WS_EX_TOPMOST));
     }
+    #[test]
+    fn distingue_inicio_de_una_busqueda_independiente() {
+        assert!(inicio_al_frente("StartMenuExperienceHost", || panic!()));
+        assert!(inicio_al_frente("SearchHost", || true));
+        assert!(!inicio_al_frente("SearchHost", || false));
+        assert!(!inicio_al_frente("argus-admin", || panic!()));
+        assert!(!inicio_al_frente("ShellExperienceHost", || panic!()));
+    }
+
     #[test]
     fn shell_overlay_identifies_windows_start_and_excludes_desktop_and_apps() {
         assert!(is_shell_overlay("Windows.UI.Core.CoreWindow", r"C:\Windows\SystemApps\Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy\StartMenuExperienceHost.exe"));

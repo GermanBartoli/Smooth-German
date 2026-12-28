@@ -120,6 +120,8 @@ jobs:
           grep -Fq 'inicio_externo: true' crates/core/src/config.rs
           echo "En Smooth-German $v, Alt+Tab después de Win+D vuelve a la última ventana activa y conserva el orden de las demás." > notes.md
           echo >> notes.md
+          echo "Con el Inicio de Smooth activado, la tecla Windows también abre ese menú desde aplicaciones elevadas como Argus." >> notes.md
+          echo >> notes.md
           echo "Límites de IA consulta la cuota mediante la aplicación de Codex y conserva el porcentaje al archivar los chats." >> notes.md
           if [[ -n "$ORIGINAL" ]]; then
             echo "[Cambios de Smooth $ORIGINAL](https://github.com/fursonek/smooth/releases/tag/$ORIGINAL)" >> notes.md

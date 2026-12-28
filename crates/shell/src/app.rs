@@ -606,6 +606,12 @@ impl App {
             Tick::Land => self.land(),
             Tick::Level => self.level(),
             Tick::Windows => {
+                // Las aplicaciones elevadas pueden dejar la tecla Windows fuera del alcance de Smooth.
+                if self.inicio_propio() && wins::inicio_nativo_visible() {
+                    let previa = self.orden_selector.iter().copied().find(|h| self.st.wins.iter().any(|v| v.hwnd == *h && !v.minimized));
+                    self.open(What::Start, Some(self.here()), None);
+                    self.before = previa.unwrap_or(0);
+                }
                 self.windows();
                 self.look_around();
             }
@@ -998,7 +1004,7 @@ impl App {
             Msg::Windows(wins::Change::List) => self.after(Tick::Windows, 40),
             Msg::Windows(wins::Change::Foreground) => {
                 self.tray_foreground(false);
-                if self.game {
+                if self.game || self.inicio_propio() {
                     self.after(Tick::Windows, 40);
                 }
             }
@@ -1320,6 +1326,10 @@ impl App {
             self.volume_shown();
         }
     }
+    fn inicio_propio(&self) -> bool {
+        !self.run.trial && !self.run.hands_off && self.st.cfg.general.win_key && !self.st.cfg.general.inicio_externo
+    }
+
     fn take_keys(&self) {
         let g = &self.st.cfg.general;
         let on = !self.run.trial && !self.game;
