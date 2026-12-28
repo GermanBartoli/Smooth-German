@@ -118,9 +118,9 @@ jobs:
           grep -Fxq "version = \"$v\"" Cargo.toml
           grep -Fq 'pub const REPO: &str = "GermanBartoli/Smooth-German"' crates/core/src/release.rs
           grep -Fq 'inicio_externo: true' crates/core/src/config.rs
-          echo "En Smooth-German $v, abrí Win+Tab y recorré las ventanas con Tab o volvé con Mayús+Tab. La vista queda abierta al soltar Windows." > notes.md
+          echo "En Smooth-German $v, las flechas del calendario cambian de semana o mes sin marcar automáticamente otra fecha en azul." > notes.md
           echo >> notes.md
-          echo "F6 alterna entre las ventanas y los escritorios. Usá las flechas para moverte, Enter para confirmar y Esc para salir." >> notes.md
+          echo "Hacé clic en una fecha para seleccionarla o en Hoy para volver al día actual." >> notes.md
           if [[ -n "$ORIGINAL" ]]; then
             echo "[Cambios de Smooth $ORIGINAL](https://github.com/fursonek/smooth/releases/tag/$ORIGINAL)" >> notes.md
           fi

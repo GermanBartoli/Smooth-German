@@ -356,9 +356,9 @@ fn calendar(ui: &mut Ui, mut a: Rect) {
     let monday = st.cfg.general.week_starts_monday;
     let today = st.today();
     let mut head = a.cut_top(34.0);
-    let step = |n: i64| Act::Day(if st.month { st.day.add_months(n as i32) } else { st.day.add(n * 7) });
-    ui.icon_button(head.cut_right(30.0).center(28.0, 28.0), g::RIGHT, tr("Later"), step(1));
-    ui.icon_button(head.cut_right(30.0).center(28.0, 28.0), g::LEFT, tr("Earlier"), step(-1));
+    let marcado = st.dia_marcado();
+    ui.icon_button(head.cut_right(30.0).center(28.0, 28.0), g::RIGHT, tr("Later"), Act::NavegarCalendario(1));
+    ui.icon_button(head.cut_right(30.0).center(28.0, 28.0), g::LEFT, tr("Earlier"), Act::NavegarCalendario(-1));
     if st.day != today {
         ui.button(head.cut_right(68.0).inset(2.0, 3.0), None, tr("Today"), Kind::Normal, Act::Day(today));
     }
@@ -377,7 +377,7 @@ fn calendar(ui: &mut Ui, mut a: Rect) {
     for week in 0..weeks(st) {
         for (i, r) in a.cut_top(40.0).inset(0.0, 1.0).columns(7, 4.0).into_iter().enumerate() {
             let d = first.add((week * 7 + i) as i64);
-            let on = d == st.day;
+            let on = Some(d) == marcado;
             let q = r.center(36.0, 36.0);
             if on {
                 ui.p.fill(q, 12.0, c.accent);
@@ -426,6 +426,14 @@ fn calendar(ui: &mut Ui, mut a: Rect) {
         }
     }
     a.cut_top(8.0);
-    let hint = if st.day == today { tr("Add to today: lunch 13:00") } else { tr("Add to this day: lunch 13:00") };
+    let fecha;
+    let hint = if st.day == today {
+        tr("Add to today: lunch 13:00")
+    } else if marcado.is_some() {
+        tr("Add to this day: lunch 13:00")
+    } else {
+        fecha = capital(&long_date(st.day));
+        &fecha
+    };
     ui.field(a.cut_top(40.0), Field::Agenda, hint, Some(g::ADD), 13.0);
 }

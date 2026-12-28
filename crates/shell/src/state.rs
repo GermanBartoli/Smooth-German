@@ -232,6 +232,7 @@ pub enum Act {
     NotesClear,
     CopyCode,
     Day(Date),
+    NavegarCalendario(i32),
     Month,
     EventDelete(usize),
     Field(Field),
@@ -456,6 +457,7 @@ pub struct State {
     // The interface itself.
     pub tab: Tab,
     pub day: Date,
+    dia_elegido: bool,
     pub month: bool,
     pub drafts: BTreeMap<Field, TextBox>,
     pub field: Option<Field>,
@@ -543,6 +545,7 @@ impl State {
             timer: None,
             tab: Tab::Stash,
             day: Date::of(now),
+            dia_elegido: false,
             month: false,
             drafts: Default::default(),
             field: None,
@@ -562,6 +565,17 @@ impl State {
     }
     pub fn today(&self) -> Date {
         Date::of(self.now)
+    }
+    pub fn elegir_dia(&mut self, dia: Date) {
+        self.day = dia;
+        self.dia_elegido = true;
+    }
+    pub fn navegar_calendario(&mut self, paso: i32) {
+        self.day = if self.month { self.day.add_months(paso) } else { self.day.add(i64::from(paso) * 7) };
+        self.dia_elegido = false;
+    }
+    pub fn dia_marcado(&self) -> Option<Date> {
+        (self.dia_elegido || self.day == self.today()).then_some(self.day)
     }
     pub fn h24(&self) -> bool {
         use smooth_core::config::Clock;
@@ -716,6 +730,25 @@ impl State {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn navegar_no_selecciona_el_mismo_dia_de_otra_semana_o_mes() {
+        let mut st = State::new(Config::default(), os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "es", accent: None });
+        let hoy = Date::new(2026, 12, 28);
+        st.now = hoy.at(600);
+        st.day = hoy;
+        assert_eq!(st.dia_marcado(), Some(hoy));
+        st.navegar_calendario(1);
+        assert_eq!(st.day, Date::new(2027, 1, 4));
+        assert_eq!(st.dia_marcado(), None);
+        st.elegir_dia(st.day);
+        assert_eq!(st.dia_marcado(), Some(st.day));
+        st.navegar_calendario(-1);
+        assert_eq!(st.dia_marcado(), Some(hoy));
+        st.month = true;
+        st.navegar_calendario(-1);
+        assert_eq!(st.day, Date::new(2026, 11, 28));
+        assert_eq!(st.dia_marcado(), None);
+    }
     #[test]
     fn abrir_apaga_la_campana_sin_borrar_y_un_aviso_nuevo_la_enciende() {
         let mut st = State::new(Config::default(), os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "es", accent: None });

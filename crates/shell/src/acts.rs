@@ -265,8 +265,12 @@ impl App {
                 }
             }
 
+            Act::NavegarCalendario(paso) => {
+                self.st.navegar_calendario(paso);
+                self.dirty |= topic::VIEW;
+            }
             Act::Day(d) => {
-                self.st.day = d;
+                self.st.elegir_dia(d);
                 self.dirty |= topic::VIEW;
             }
             Act::Month => {
@@ -577,7 +581,7 @@ impl App {
                         self.st.own.push(OwnEvent { title: e.title, start: day.at(m.unwrap_or(0)) });
                         self.events_changed();
                         if f == Field::Todo {
-                            self.st.day = day;
+                            self.st.elegir_dia(day);
                         }
                     }
                 }
