@@ -1,16 +1,11 @@
 //! Lectura de la cuota del plan, independiente de los chats abiertos.
 use super::codex_local;
-use smooth_core::usage::{self, Plan};
-use smooth_platform::util::{now, thread};
-use std::io::{BufRead, BufReader, Write};
-use std::os::windows::process::CommandExt;
+use smooth_core::usage::{Plan, Report};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
-use std::sync::{mpsc, Mutex};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use windows::core::HSTRING;
 use windows::Management::Deployment::PackageManager;
-use windows::Win32::System::Threading::CREATE_NO_WINDOW;
 
 #[derive(Default)]
 struct Lectura {
@@ -55,38 +50,10 @@ fn consultar() -> Option<Plan> {
     let paquetes = PackageManager::new().ok()?.FindPackagesByUserSecurityIdPackageFamilyName(&HSTRING::new(), &HSTRING::from("OpenAI.Codex_2p2nqsd0c76g0")).ok()?;
     let ruta = paquetes.First().ok()?.Current().ok()?.InstalledPath().ok()?;
     let exe = PathBuf::from(ruta.to_string_lossy()).join(r"app\resources\codex.exe");
-    let mut proceso =
-        Command::new(exe).args(["app-server", "--listen", "stdio://"]).creation_flags(CREATE_NO_WINDOW.0).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok()?;
-    let (tx, rx) = mpsc::channel();
-    let entrada = proceso.stdin.take();
-    let salida = proceso.stdout.take();
-    thread("cuota-codex", move || {
-        if let (Some(entrada), Some(salida)) = (entrada, salida) {
-            let _ = tx.send(intercambiar(entrada, BufReader::new(salida)));
-        }
-    });
-    let plan = rx.recv_timeout(Duration::from_secs(15)).ok().flatten();
-    let _ = proceso.kill();
-    let _ = proceso.wait();
-    plan
-}
-
-fn intercambiar(mut entrada: impl Write, salida: impl BufRead) -> Option<Plan> {
-    let inicio = serde_json::json!({"id":1, "method":"initialize", "params":{"clientInfo":{"name":"smooth_german", "version":env!("CARGO_PKG_VERSION")}}});
-    writeln!(entrada, "{inicio}").ok()?;
-    for linea in salida.lines().map_while(Result::ok) {
-        let mensaje: serde_json::Value = serde_json::from_str(&linea).ok()?;
-        match mensaje["id"].as_u64() {
-            Some(1) => {
-                mensaje.get("result")?;
-                writeln!(entrada, r#"{{"method":"initialized","params":{{}}}}"#).ok()?;
-                writeln!(entrada, r#"{{"id":2,"method":"account/rateLimits/read","params":{{}}}}"#).ok()?;
-            }
-            Some(2) => return usage::respuesta_codex(mensaje.get("result")?, now()),
-            _ => {}
-        }
+    match crate::ask::codex(&exe, &smooth_platform::util::data_dir(), Duration::from_secs(15)).ok()? {
+        Report::Limits(plan) => Some(plan),
+        _ => None,
     }
-    None
 }
 
 #[cfg(test)]
@@ -130,10 +97,18 @@ mod pruebas {
         let datos = br#"{"id":1,"result":{}}
 {"method":"aviso"}
 {"id":2,"result":{"rateLimits":{"primary":{"usedPercent":7,"windowDurationMins":10080}}}}"#;
-        let mut peticiones = vec![];
-        let plan = intercambiar(&mut peticiones, &datos[..]).unwrap();
+        use smooth_platform::ask::Next;
+        let mut respuesta = None;
+        let mut peticiones = String::new();
+        for linea in std::str::from_utf8(datos).unwrap().lines() {
+            if let Next::Say(pedido) = crate::ask::recibir_codex(linea, &mut respuesta) {
+                peticiones.push_str(&pedido);
+            }
+        }
+        let Some(Report::Limits(ref plan)) = respuesta else { panic!() };
         assert_eq!(plan.windows[0].used, 7.0);
-        assert!(String::from_utf8(peticiones).unwrap().contains("account/rateLimits/read"));
-        assert!(intercambiar(Vec::new(), &br#"{"id":1,"error":{}}"#[..]).is_none());
+        assert!(peticiones.contains("account/rateLimits/read"));
+        crate::ask::recibir_codex(r#"{"id":1,"error":{}}"#, &mut respuesta);
+        assert_eq!(respuesta, Some(Report::Nothing));
     }
 }

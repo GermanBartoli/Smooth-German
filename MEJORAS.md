@@ -2,13 +2,13 @@
 
 Este inventario describe lo que Germán quiere conservar al incorporar cambios de [Smooth](https://github.com/fursonek/smooth). Las [reglas de integración](AGENTS.md) indican cómo comprobarlo. Si dos cambios históricos se contradicen, prevalece el comportamiento vigente de esta página.
 
-La primera revisión cubre los 17 commits propios entre [Smooth 0.6.0](https://github.com/fursonek/smooth/commit/f8599a83c7216d11eca02cb884f4af203839281f) y [Smooth-German 0.6.12](https://github.com/GermanBartoli/Smooth-German/releases/tag/v0.6.12). Los números de versión de ambos proyectos avanzan por separado.
+La primera revisión cubre los 17 commits propios entre [Smooth 0.6.0](https://github.com/fursonek/smooth/commit/f8599a83c7216d11eca02cb884f4af203839281f) y [Smooth-German 0.6.12](https://github.com/GermanBartoli/Smooth-German/releases/tag/v0.6.12). Los números de versión de ambos proyectos avanzan por separado. La siguiente integración incorpora [Smooth 0.7.1](https://github.com/fursonek/smooth/releases/tag/v0.7.1).
 
 ## Cómo se actualiza
 
 1. **El autor publica una versión estable.** El [flujo de publicación](.github/workflows/release.yml) consulta la última estable todos los días a las 10:24 UTC, también bajo demanda desde GitHub Actions. Compara el commit con la historia de nuestro repositorio. Una rama de desarrollo o una versión preliminar no inicia la integración.
 2. **Smooth-German integra y comprueba.** El flujo trabaja en una copia aislada. Si la etiqueta ya está ocupada, busca otra disponible. Un conflicto de Git o un cambio automático en los flujos o en los documentos de protección exige revisión. Solo se publica el commit probado, con el ejecutable y su SHA-256.
-3. **La PC instala la versión elegida.** En **Configuración → Acerca de**, usá **Comprobar de nuevo → Ver qué hay de nuevo → Actualizar ahora**. La comprobación periódica avisa cuando hay novedades. La instalación requiere elegirla. El botón descarga la última versión estable de [Smooth-German](https://github.com/GermanBartoli/Smooth-German/releases/latest) si es más nueva. La integración del código original ocurre en GitHub.
+3. **La PC instala la versión elegida.** En **Configuración → Acerca de**, usá **Comprobar de nuevo → Ver qué hay de nuevo → Actualizar ahora**. La comprobación periódica avisa cuando hay novedades. La instalación requiere elegirla. Cada equipo recibe el ejecutable de su arquitectura, x64 o ARM64. El botón descarga la última versión estable de [Smooth-German](https://github.com/GermanBartoli/Smooth-German/releases/latest) si es más nueva. La integración del código original ocurre en GitHub.
 
 ### Cómo saber si hay cambios pendientes
 
@@ -30,6 +30,8 @@ Para listar los commits de la rama principal del autor que faltan en tu copia, e
 - **Después de Win+L.** Al desbloquear, la primera pulsación de cualquiera de las dos teclas Windows debe abrir el Inicio elegido. Probar sin pulsar otra tecla antes.
 - **Argus y otras aplicaciones elevadas.** Con Inicio propio, dar foco a Argus y pulsar Win. Si Windows muestra su menú, cerrarlo antes de dar el teclado a Smooth. Debe quedar un único Inicio activo, listo para escribir. Esc vuelve a Argus. La búsqueda independiente de Windows, el Inicio externo y el modo de prueba se respetan. Puede verse brevemente el menú nativo durante el cambio.
 
+Desde 0.7.1, la opción de Inicio externo sigue en Atajos y usa la preferencia guardada. La [detección del Inicio nativo](crates/shell/src/start.rs) combina la visibilidad de Windows con la comprobación de la ventana en primer plano. Verificar que Win+S conserve el buscador elegido.
+
 Revisar [atajos](crates/platform/src/keys.rs), [detección de ventanas](crates/platform/src/wins.rs), [sesión](crates/shell/src/win.rs), [foco](crates/shell/src/app.rs), [distribución](crates/core/src/inicio.rs), [menú](crates/shell/src/views/inicio.rs) y [búsqueda](crates/shell/src/search.rs).
 
 ### Barra, campana y notificaciones
@@ -39,11 +41,13 @@ Revisar [atajos](crates/platform/src/keys.rs), [detección de ventanas](crates/p
 - **Avisos nuevos.** La campana queda centrada verticalmente con un solo trazo. Su contorno se ilumina suavemente si hay avisos nuevos, en tema claro y oscuro. El punto de color de la versión 0.6.4 fue retirado.
 - **Apertura y lectura.** El clic en la campana y Win+N abren Notificaciones sobre el botón en el monitor correspondiente. Al ver la lista se apaga el indicador y se conservan los mensajes y el total. Al reiniciar se recuerdan los avisos vistos por identificador y fecha, sin guardar su texto en `avisos-vistos.json`. Un aviso nuevo enciende la campana otra vez. Respetar No molestar, incluidos los avisos de códigos, y mantener separados los controles de reloj y música.
 
+Al abrir una configuración 0.6 con música, aplicaciones, Codex, bandeja, reloj y Mostrar escritorio, comprobar que las aplicaciones queden en el centro y el reloj y la campana a la derecha, aunque el botón de escritorio pase a la zona derecha. Probar además las tres zonas configurables de 0.7, la barra vertical y la distancia al borde sin ocultación.
+
 Revisar [distribución de la barra](crates/shell/src/layout.rs), [zonas de clic y paneles](crates/shell/src/overlay.rs), [campana](crates/shell/src/views/bar.rs), [estado](crates/shell/src/state.rs) y [limpieza de datos](crates/core/src/store.rs).
 
 ### Ventanas y escritorios
 
-- **Alt+Tab.** Tab y Mayús+Tab recorren las ventanas. Mover el mouse no cambia la selección del teclado. Soltar Alt activa la miniatura resaltada. Un clic elige otra. Verificar el marco, las ventanas minimizadas y el filtrado.
+- **Alt+Tab.** Tab y Mayús+Tab recorren las ventanas. Mover el mouse no cambia la selección del teclado. Desde 0.7.1, elegir solo con clic viene activado y se puede cambiar expresamente en las opciones de Alt+Tab. Soltar Alt activa la miniatura resaltada. Un clic elige otra. Verificar el marco, las ventanas minimizadas y el filtrado.
 - **Win+D seguido de Alt+Tab.** Anotar el orden de todas las ventanas antes de mostrar el escritorio. Desde el escritorio queda seleccionada la primera, que era la última activa. La pulsación rápida vuelve a ella. El resto conserva su orden de uso aunque Windows reordene las ventanas minimizadas. Desde una aplicación, Alt+Tab elige la anterior. Verificar también aperturas y cierres de ventanas.
 - **Win+Tab.** La vista propia queda abierta al soltar Windows. Se puede buscar entre las ventanas del escritorio actual. Tab y Mayús+Tab recorren la lista circularmente, incluso manteniendo Win. Esc o un segundo Win+Tab cierran la vista. El interruptor de Win+Tab es independiente del de Alt+Tab y permite devolver la vista a Windows.
 - **Escritorios virtuales.** F6 alterna entre ventanas y escritorios. Las flechas mueven el foco y Enter confirma. Permitir cambiar de escritorio o crear uno con el teclado y el mouse. Conservar nombres, selección accesible, aviso de error si Windows no completa la acción y controles visibles con pocos píxeles, muchos escritorios o ninguna ventana.
@@ -61,6 +65,8 @@ Revisar [estado del calendario](crates/shell/src/state.rs), [acciones](crates/sh
 - Con Codex habilitado, una sesión local y Límites de IA en la barra, consultar la cuota mediante la aplicación de Codex para Windows cada cinco minutos como máximo, salvo que la cuenta esté oculta. Usar `account/rateLimits/read` y distinguir el plan de los límites de modelos específicos.
 - Entre consultas aprovechar la lectura más reciente de los chats activos y archivados. Archivar el último chat debe conservar el porcentaje. Si la consulta falla, usar el último dato válido de la misma sesión. Descartar el anterior al cambiar de cuenta.
 - Comprobar un plan con solo cuota semanal y otro con dos períodos. Verificar porcentaje usado o restante, duración y reinicio. Usar muestras ficticias en pruebas. Nunca publicar chats, datos de sesión ni credenciales.
+
+En 0.7.1 la aplicación de Windows y la opción de línea de comandos comparten el [diálogo con Codex](crates/shell/src/ask.rs). Dejar desactivada la opción de línea de comandos para usar la aplicación como hasta 0.6.13. Comprobar que ocultar la cuenta impida ambas consultas.
 
 Revisar [lectura directa](crates/shell/src/jobs/codex.rs), [archivos locales](crates/shell/src/jobs.rs), [interpretación de la cuota](crates/core/src/usage.rs) y [ajustes](crates/shell/src/views/settings.rs).
 
@@ -83,6 +89,7 @@ El flujo lee la primera columna de esta tabla y exige que cada prueba figure com
 | `views::inicio::pruebas::inicio_centrado_sobre_la_barra_y_busqueda_original` | Inicio externo y menú propio |
 | `keys::tests::primera_pulsacion_de_windows_despues_de_bloquear` | Inicio externo y menú propio |
 | `wins::tests::distingue_inicio_de_una_busqueda_independiente` | Inicio externo y menú propio |
+| `layout::tests::conserva_la_barra_de_06_al_actualizar` | Migración del diseño, Inicio, Alt+Tab y cuota de Codex |
 | `layout::tests::barra_oculta_llega_al_ultimo_pixel_al_aparecer` | Barra y avisos |
 | `overlay::tests::clic_en_el_borde_cubre_inicio_las_apps_y_sus_separaciones` | Barra y avisos |
 | `layout::tests::aplicaciones_centradas_y_reloj_junto_al_escritorio` | Barra y avisos |
@@ -132,4 +139,5 @@ Cada fila enlaza el cambio que introdujo o refinó la función. La versión indi
 | 0.6.11 | [`9b876c3`](https://github.com/GermanBartoli/Smooth-German/commit/9b876c3b8dd48cb760bf2ff650799fe48853b6e5) | Orden de uso tras Win+D y cuota de Codex independiente de chats abiertos |
 | 0.6.11 | [`3fd5d70`](https://github.com/GermanBartoli/Smooth-German/commit/3fd5d704d833a7cf7e04bbc100c8fb238f0b3097) | Detección de Inicio nativo desde aplicaciones elevadas |
 | 0.6.12 | [`df28dc0`](https://github.com/GermanBartoli/Smooth-German/commit/df28dc008e9939e87a4866027a1c0dc050eaba2e) | Cierre efectivo de Inicio nativo y devolución del foco a la aplicación |
-| 0.6.13 | [Publicación](https://github.com/GermanBartoli/Smooth-German/releases/tag/v0.6.13) | Inventario, reglas del repositorio y comprobación de las pruebas propias en cada publicación. |
+| 0.6.13 | [`9ae60c7`](https://github.com/GermanBartoli/Smooth-German/commit/9ae60c729946417fc78788b040823e646964da88) | Inventario, reglas del repositorio y comprobación de las pruebas propias en cada publicación. |
+| 0.7.1 | [Publicación](https://github.com/GermanBartoli/Smooth-German/releases/tag/v0.7.1) | Integración de las versiones 0.7.0 y 0.7.1, conservación del diseño de la barra y las preferencias de Inicio, notificaciones, calendario, ventanas y Codex. |

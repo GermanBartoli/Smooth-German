@@ -93,7 +93,12 @@ jobs:
   build:
     needs: preparar
     if: needs.preparar.outputs.tag
-    runs-on: windows-latest
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, file: smooth.exe }
+          - { os: windows-11-arm, file: smooth-arm64.exe }
+    runs-on: ${{ matrix.os }}
     permissions:
       contents: read
     env:
@@ -122,7 +127,7 @@ jobs:
           if [[ -n "$ORIGINAL" ]]; then
             echo "Smooth-German $v integra [los cambios de Smooth $ORIGINAL](https://github.com/fursonek/smooth/releases/tag/$ORIGINAL)." > notes.md
           else
-            echo "Smooth-German $v incorpora el inventario de mejoras propias y las instrucciones para integrar cambios del autor." > notes.md
+            echo "Smooth-German $v integra [Smooth 0.7.1](https://github.com/fursonek/smooth/releases/tag/v0.7.1) y conserva el Inicio personalizado, Win+Tab, el orden de Alt+Tab, la campana y la cuota de Codex." > notes.md
           fi
           echo >> notes.md
           echo "La publicación comprueba las pruebas del [inventario de mejoras](https://github.com/GermanBartoli/Smooth-German/blob/$COMMIT/MEJORAS.md)." >> notes.md
@@ -132,7 +137,7 @@ jobs:
           set -eo pipefail
           cargo test --workspace --locked --color never | tr -d '\r' | tee pruebas.log
           mapfile -t pruebas < <(sed -nE 's/^\| `([a-zA-Z0-9_:]+::[a-zA-Z0-9_]+)` \|.*/\1/p' MEJORAS.md | sort -u)
-          (( ${#pruebas[@]} >= 30 )) || { echo "::error::Inventario de pruebas incompleto en MEJORAS.md"; exit 1; }
+          (( ${#pruebas[@]} >= 31 )) || { echo "::error::Inventario de pruebas incompleto en MEJORAS.md"; exit 1; }
           for prueba in "${pruebas[@]}"; do
             grep -Fxq "test $prueba ... ok" pruebas.log || { echo "::error::Falta la prueba aprobada $prueba"; exit 1; }
           done
@@ -140,10 +145,16 @@ jobs:
       - run: cargo build --release --locked -p smooth-shell
       - name: Verificar la identidad del ejecutable
         run: test "$(target/release/smooth.exe --version | tr -d '\r')" = "Smooth-German ${TAG#v}"
-      - run: mkdir out && cp target/release/smooth.exe notes.md out && cd out && sha256sum -t smooth.exe > SHA256SUMS.txt
+      - name: Comprobar que no requiera Visual C++ instalado
+        run: "! grep -aqi vcruntime140 target/release/smooth.exe"
+      - run: mkdir out && cp target/release/smooth.exe "out/$FILE" && cd out && sha256sum -t "$FILE" > "$FILE.sha256"
+        env:
+          FILE: ${{ matrix.file }}
+      - if: matrix.file == 'smooth.exe'
+        run: cp notes.md out
       - uses: actions/upload-artifact@v4
         with:
-          name: release
+          name: release-${{ matrix.file }}
           path: out
           if-no-files-found: error
 
@@ -168,14 +179,15 @@ jobs:
           path: fuente
       - uses: actions/download-artifact@v4
         with:
-          name: release
+          pattern: release-*
+          merge-multiple: true
           path: out
-      - run: sha256sum --check --strict SHA256SUMS.txt
+      - run: cat smooth*.sha256 > SHA256SUMS.txt && sha256sum --check --strict SHA256SUMS.txt
         working-directory: out
       - name: Atestiguar el origen del ejecutable
         uses: actions/attest@v4
         with:
-          subject-path: out/smooth.exe
+          subject-path: out/smooth*.exe
       - name: Publicar solo el commit probado sin sobrescribir cambios concurrentes
         env:
           GH_TOKEN: ${{ github.token }}
@@ -185,4 +197,4 @@ jobs:
           if [[ "$GITHUB_REF_TYPE" != tag ]]; then
             git push --atomic origin "$COMMIT:refs/heads/main" "$COMMIT:refs/tags/$TAG"
           fi
-          gh release create "$TAG" out/smooth.exe out/SHA256SUMS.txt --verify-tag --title "Smooth-German ${TAG#v}" --notes-file out/notes.md
+          gh release create "$TAG" out/smooth*.exe out/SHA256SUMS.txt --verify-tag --title "Smooth-German ${TAG#v}" --notes-file out/notes.md
